@@ -1,0 +1,107 @@
+Materialist sorts the crafting materials in your bags and bank by what they're still useful for. It reads your professions' recipes and marks each material as needed, worth keeping, worth mailing to another of your characters, or safe to sell. It also flags any item that sells for more at a vendor than on the auction house.
+
+Made for WoW Forever.
+
+### Getting started
+
+Type `/mats` (or `/materialist`), or click Materialist in the minimap's addon menu. The window lists your crafting professions at the top. Click Scan next to each one. This opens the profession so Materialist can read its recipes, learned and unlearned. Opening a profession from your spellbook does the same, and it reads the profession again each time you open it.
+
+Profession data is kept per character, so do this once on each character.
+
+### Verdicts
+
+- **Needed**: a recipe you know can still give a skill-up from it. Tools your profession needs in your bags, such as enchanting rods or an Arclight Spanner, also count.
+- **Keep**: nothing you know needs it now, but a recipe you haven't trained yet does, and you're within about 100 skill points of it.
+- **Mail**: this character doesn't need it, but another of your characters does. Only characters you can mail count: same faction, same or connected realm.
+- **Sell**: your recipes use it, but none of them can give a skill-up any more.
+- **Vendor**: it sells for more at a vendor than on the auction house. Any item you could sell can get this, not only materials. See Vendor or auction house below.
+- **Unused**: a trade good none of your professions use. This only appears once all your crafting professions have been scanned.
+- **Done**: a quest item that starts a quest you've already completed.
+- **Quest?**: a quest item that none of the quests in your log mention. Usually left over from an abandoned quest, but a quest can use an item without naming it, so check before deleting.
+
+The tooltip on any item shows its verdict and the reason: the recipe that needs it and the skill where that recipe goes grey, or which of your characters wants it.
+
+Verdicts are about skill-ups only, not about whether you still want to craft an item for its own sake.
+
+### Crafting chains
+
+Materials you turn into something else first are followed through. Making Bolt of Mageweave gives no skill-up, but Tuxedo Pants uses the bolts and does, so Mageweave Cloth shows as Needed rather than Sell. This works through several steps, and across professions on the same character, such as ore you smelt into bars for Blacksmithing.
+
+### Bag marks
+
+Each item gets a small icon in the top-right corner of its bag slot: a gold coin for Sell and Unused, a small vendor bag for Vendor, a pocket watch for Keep, a letter for Mail, and the profession's icon for Needed. Coloured borders are available instead in Options.
+
+Marks work with most bag addons, since nearly all of them build their slots from the game's own item buttons. Views of another character's bags or an offline bank get no marks rather than wrong ones. The tooltip and the window don't depend on the bag addon at all.
+
+### The window
+
+The Items view lists every material with a verdict, and anything marked Vendor, from your bags and bank, with stacks added together.
+
+- Drag or click a row to pick the item up, then drop it on the auction house, a mailbox or a vendor.
+- Shift-click a row to link it in chat.
+- Right-click a row to set it to Always Sell or Always Keep, or to hide it from the list.
+- Filter by verdict, or search by name. Vendor items show with Sell.
+- Items in your bank show as "+30 in bank" next to the name. The bank is remembered from your last visit, so this still shows when you're elsewhere.
+- The footer shows what your Sell, Vendor and Unused items would fetch at a vendor.
+
+The window opens by itself at the auction house, mailbox and bank, and closes when you leave unless you opened it yourself. Each of these can be turned off in Options, and the vendor can be turned on.
+
+### At the mailbox
+
+The window shows a Mail button for each of your characters that has items to send. Clicking it fills in the name and attaches the items, up to 12 per mail. You press Send yourself. If there are more than 12, send that mail and click again.
+
+You can also set a bank alt in Options. It receives your Keep items, and Sell and Unused items too if you want. It doesn't need Materialist installed.
+
+Soulbound, locked and hidden items are never attached. It won't add items to a mail you've already started for someone else, and it stops if the mailbox closes.
+
+### At the bank
+
+Put in bank and Take from bank each open a menu of verdicts with a stack count, for example Keep (6 stacks). Pick one and every stack of it moves across. The last entry, Everything the list shows, follows the window's current filters and search.
+
+Stacks move one at a time, the same as right-clicking them. Hidden and locked items stay where they are. It stops if the bank or your bags fill up, if the bank closes or if combat starts, and it won't start while a vendor, mailbox or trade window is open.
+
+### Vendor or auction house
+
+At the auction house the window has a Check AH prices button. It searches the auction house for each item in your bags you could sell, about one a second, and notes the price. Searches you make there yourself are noted too. Items you're keeping, soulbound items and ones checked in the last 10 minutes are skipped. Click the button again to stop. `/mats ahcheck` does the same.
+
+An item is marked Vendor when a vendor pays more for it than the auction house would after its 5% cut. The auction house price is that of the third cheapest item listed, so one item listed far too cheap doesn't set it. The tooltip shows both prices, where the price came from and how old it is. Needed, Keep and Mail items are never marked Vendor.
+
+If you have AuctionMaster or Auctionator, Materialist can use their prices too. AH prices from, in Options, picks Newest available (the default, whichever price is most recent), Materialist's own check, AuctionMaster or Auctionator.
+
+Prices are kept per realm and faction, and dropped after 30 days.
+
+### Options
+
+- Bag marks and tooltip verdicts on or off, and icons or borders.
+- Quest item marks on or off.
+- Whether untrained recipes count, and how far ahead to look.
+- Untrained recipe categories to leave out, such as Camping.
+- Ignore potions, gear and other non-materials (on by default). Raw fish and meat still count for Cooking.
+- Ignore a profession once it's maxed.
+- Include the bank, and choose which of your other characters count.
+- The bank alt's name, and what it receives.
+- Vendor marks on or off, and where auction house prices come from.
+- Where the window opens by itself.
+
+### Slash commands
+
+- `/mats` or `/materialist`: open or close the window
+- `/mats options`: open Options
+- `/mats horizon <points>`: how far ahead Keep looks (0 for no limit)
+- `/mats on` or `/mats off`: bag marks
+- `/mats icons` or `/mats borders`: the style of bag mark
+- `/mats vendoron` or `/mats vendoroff`: Vendor marks
+- `/mats ahcheck`: check AH prices, or stop (at the auction house)
+- `/mats status`: what's been scanned, and how many bag slots were found
+- `/mats debug [recipe name]`: what the game reports for recipes in the open profession
+- `/mats help`: the full list
+
+### Known limits
+
+- The game tells addons the skill where a recipe goes grey, not the skill it's learned at, so the 100-point Keep range is approximate.
+- The game doesn't say where a recipe comes from, so a Keep can be for a rare or seasonal pattern. The tooltip shows which recipes are behind it, and you can leave their category out in Options.
+- Some recipes are listed under a Season of Discovery category. Most of them can't be learned in Forever, so untrained ones are left out unless you turn them on.
+- Profession windows can only be opened by your own click, one at a time, so there's no button to scan everything at once. Scan doesn't work during combat.
+- Gear with a random suffix, such as "of the Bear", shares one auction house price across its suffixes, so check valuable ones yourself.
+- The auction house cut is taken as 5%. The deposit isn't counted, since you get it back when an item sells.
+- Crafting chains don't cross characters yet. Ore on your miner isn't marked Mail because an alt's Blacksmithing needs the bars.

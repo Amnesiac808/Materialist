@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#1d2331"/>
+  <g transform="translate(-24 22)">
+    <!-- a stack of folded cloth -->
+    <rect x="118" y="318" width="276" height="64" rx="18" fill="#b39d7a"/>
+    <rect x="132" y="246" width="276" height="64" rx="18" fill="#ccb894"/>
+    <rect x="112" y="174" width="276" height="64" rx="18" fill="#e7d9bb"/>
+    <!-- the corner mark, as on a bag slot -->
+    <circle cx="384" cy="150" r="66" fill="#1d2331"/>
+    <circle cx="384" cy="150" r="50" fill="#e8b64a"/>
+    <circle cx="384" cy="150" r="31" fill="none" stroke="#b8872c" stroke-width="7"/>
+  </g>
+</svg>
