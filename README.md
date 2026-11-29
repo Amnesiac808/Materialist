@@ -9,15 +9,15 @@ auction house.
 
 ## Installing
 
-1. Quit WoW. The game only notices a new addon folder when it starts.
-2. Unzip `Materialist-1.8.1.zip`. It contains one folder, `Materialist`.
-3. Move that folder into your WoW Forever AddOns folder, so you end up with
+1. Unzip `Materialist-1.8.1.zip`. It contains one folder, `Materialist`.
+2. Move that folder into your WoW Forever AddOns folder, so you end up with
    `World of Warcraft/_forever_/Interface/AddOns/Materialist/Materialist.toc`.
    If you end up with `AddOns/Materialist/Materialist/...` or
    `AddOns/Materialist-1.8.1/Materialist/...` instead, the game won't see it:
    move the inner `Materialist` folder straight into `AddOns`.
-4. Start the game and make sure Materialist is ticked in the AddOns list on
-   the character select screen.
+3. If the game is running, type `/reload`; there's no need to quit. Otherwise
+   start the game. Make sure Materialist is ticked in the AddOns list on the
+   character select screen. If it isn't listed, restart the game.
 
 It doesn't need any other addon.
 
