@@ -1,3 +1,7 @@
+## 1.8.3
+
+- No change in game from 1.8.2. This is the first version uploaded to CurseForge and Wago straight from GitHub.
+
 ## 1.8.2
 
 - Fixed a nameless profession showing as "?/?" at the top of the window. Opening a profession window could save its recipes before the game had said which profession they were, and those out-of-date recipes still counted towards verdicts. The bad entry is removed when you log in, and scans now wait until the profession is known.

@@ -2,7 +2,7 @@
 ## Title: Materialist
 ## Notes: Shows which crafting materials still give skill-ups, which to keep for recipes you haven't trained, which to mail to your other characters or put in the bank, and which are safe to sell.
 ## Author: amnesiac808
-## Version: 1.8.2
+## Version: 1.8.3
 ## X-License: MIT
 ## X-Curse-Project-ID: 1834801
 ## X-Wago-ID: QKyqA4K7
