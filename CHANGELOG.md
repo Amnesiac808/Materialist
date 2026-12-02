@@ -1,3 +1,7 @@
+## 1.8.2
+
+- Fixed a nameless profession showing as "?/?" at the top of the window. Opening a profession window could save its recipes before the game had said which profession they were, and those out-of-date recipes still counted towards verdicts. The bad entry is removed when you log in, and scans now wait until the profession is known.
+
 ## 1.8.1
 
 - The Check AH prices button shows at the auction house even if the game didn't tell Materialist it opened, and the window comes in front of the auction house's own bars.

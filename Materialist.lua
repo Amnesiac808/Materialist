@@ -99,6 +99,14 @@ function Materialist.EnsureDB()
 	MaterialistDB.professions = nil
 	MaterialistCharDB = MaterialistCharDB or {}
 	MaterialistCharDB.professions = MaterialistCharDB.professions or {}
+	-- Up to 1.8.1 a profession could be saved before the game named it, under
+	-- ID 0. It showed as "?/?" and its out-of-date recipes still counted.
+	for key in pairs(MaterialistCharDB.professions) do
+		local id = tonumber(key)
+		if not (id and id > 0) then
+			MaterialistCharDB.professions[key] = nil
+		end
+	end
 end
 
 -- WoW Forever names are "First Surname". Depending on the game's

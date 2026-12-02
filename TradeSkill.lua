@@ -5,13 +5,23 @@
 -- Verdicts are worked out from this at lookup time (Status.lua), so changing a
 -- setting applies immediately instead of waiting for a rescan.
 
+-- The window can list its recipes a moment before the game says which
+-- profession they belong to (ID 0, no name). Nil until it does: saved under
+-- 0, they showed as a nameless "?/?" profession whose recipes never updated.
 local function GetProfessionIdentity()
 	local base = C_TradeSkillUI.GetBaseProfessionInfo and C_TradeSkillUI.GetBaseProfessionInfo()
-	if base and base.professionID then
-		return tostring(base.professionID), base.professionName
+	local id = base and tonumber(base.professionID)
+	local name = base and base.professionName
+	if id and id > 0 and type(name) == "string" and name ~= "" then
+		return tostring(id), name
 	end
 	return nil
 end
+
+-- Tries left to read a window whose profession isn't known yet. The update
+-- events may all have fired by the time it is.
+local RETRY_DELAY, MAX_RETRIES = 0.5, 6
+local retriesLeft = MAX_RETRIES
 
 -- Prefers the child (actual crafting) profession's rank over the base one's,
 -- matching how AuctionMaster reads it on this client.
@@ -150,8 +160,15 @@ function Materialist:ScanOpenProfession()
 	end
 	local profKey, profName = GetProfessionIdentity()
 	if not profKey then
+		if retriesLeft > 0 then
+			retriesLeft = retriesLeft - 1
+			C_Timer.After(RETRY_DELAY, function()
+				Materialist:ScanOpenProfession()
+			end)
+		end
 		return
 	end
+	retriesLeft = MAX_RETRIES
 	Materialist.EnsureDB()
 
 	local difficultyEnum = Enum.TradeskillRelativeDifficulty
