@@ -4,6 +4,8 @@
 ## Author: amnesiac808
 ## Version: 1.8.2
 ## X-License: MIT
+## X-Curse-Project-ID: 1834801
+## X-Wago-ID: QKyqA4K7
 ## SavedVariables: MaterialistDB
 ## SavedVariablesPerCharacter: MaterialistCharDB
 ## IconTexture: Interface\Icons\INV_Fabric_Linen_01

@@ -1,0 +1,14 @@
+# Settings for the BigWigs packager, which builds the release zip on GitHub
+# (see .github/workflows/release.yml).
+package-as: Materialist
+
+# The upload's changelog on CurseForge and Wago.
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
+# Kept out of the zip (dotfiles always are).
+ignore:
+  - CHANGELOG.md
+  - CURSEFORGE.md
+  - art

@@ -1,0 +1,45 @@
+name: Release
+
+# Pushing a version tag (v1.8.3) builds the zip and uploads it to CurseForge,
+# Wago and GitHub Releases. CurseForge and Wago need their API tokens as repo
+# secrets (CF_API_KEY, WAGO_API_TOKEN); without one, that site is skipped.
+#
+# Running it by hand (Actions > Release > Run workflow) only builds the zip and
+# keeps it on the run's page, to check what would be uploaded.
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Build and upload
+        if: github.event_name == 'push'
+        uses: BigWigsMods/packager@v2.7.0
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_KEY }}
+          WAGO_API_TOKEN: ${{ secrets.WAGO_API_TOKEN }}
+          GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build only (test run)
+        if: github.event_name == 'workflow_dispatch'
+        uses: BigWigsMods/packager@v2.7.0
+        with:
+          args: -d
+
+      - name: Keep the test zip
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-package
+          path: .release/*.zip
