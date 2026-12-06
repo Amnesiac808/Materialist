@@ -3,8 +3,10 @@
 -- recipient and attach items, but sending is left to your own click.
 --
 -- Who gets what: items marked Mail go to the character that wants them (one
--- that needs it before one that only keeps it); and if you've named a bank
--- alt, the verdicts you've chosen (Keep by default) go there.
+-- that needs it before one that only keeps it); if you've named a bank alt,
+-- the verdicts you've chosen (Keep by default) go there; and if you've named
+-- a character for unbound gear (an enchanter, say), your green-or-better
+-- weapons and armour that aren't soulbound go there.
 
 local MAX_ATTACHMENTS = _G.ATTACHMENTS_MAX_SEND or 12
 local STEP = 0.15
@@ -77,8 +79,43 @@ local function TargetFor(status, entry)
 	end
 end
 
--- Every character you have items for, each with the bag stacks to attach,
--- most stacks first. Soulbound, locked and hidden items are left out.
+-- Bind on Equip gear nobody has worn yet: weapons and armour, green or
+-- better, not soulbound. Item class and quality numbers as the game has them.
+local WEAPON, ARMOR, UNCOMMON = 2, 4, 2
+local GetItemInfoInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+local GetQuality = C_Item and C_Item.GetItemQualityByID
+
+local function IsUnboundGear(info)
+	if info.isBound or not GetItemInfoInstant then
+		return false
+	end
+	local quality = tonumber(info.quality)
+	if not quality and GetQuality then
+		local ok, q = pcall(GetQuality, info.itemID)
+		quality = ok and tonumber(q) or nil
+	end
+	if not quality or quality < UNCOMMON then
+		return false
+	end
+	local ok, _, _, _, _, _, classID = pcall(GetItemInfoInstant, info.itemID)
+	return ok and (classID == WEAPON or classID == ARMOR)
+end
+
+-- The character unbound gear goes to, if you've named one. An item another
+-- character wants, or one you've set a verdict for yourself, goes by that.
+local function GearTarget(info, status)
+	local to = S().gearTo
+	if not to or to == "" or status == "alt" or status == "needed" or MaterialistDB.overrides[info.itemID] then
+		return nil
+	end
+	return IsUnboundGear(info) and FullNameFor(to) or nil
+end
+
+-- Every character you have items for, each with the bag stacks to attach.
+-- Unbound gear is a target of its own (gear = true), so it gets its own
+-- button even when it goes to a character that's sent other items too.
+-- Soulbound, locked and hidden items are left out. The order is fixed, by
+-- name with gear last, so buttons don't swap places as their counts change.
 function Materialist.MailTargets()
 	local byName, list = {}, {}
 	for _, bag in ipairs((Materialist.Containers())) do
@@ -86,12 +123,13 @@ function Materialist.MailTargets()
 			local info = C_Container.GetContainerItemInfo(bag, slot)
 			if info and info.itemID and not info.isBound and not info.isLocked and not Materialist.IsHidden(info.itemID) then
 				local status, entry = Materialist.GetItemStatus(info.itemID)
-				local name = status and TargetFor(status, entry)
+				local gearTo = GearTarget(info, status)
+				local name = gearTo or (status and TargetFor(status, entry))
 				if name and not IsMe(name) then
-					local key = name:lower()
+					local key = name:lower() .. (gearTo and "\0gear" or "")
 					local target = byName[key]
 					if not target then
-						target = { name = name, stacks = {} }
+						target = { name = name, gear = gearTo ~= nil, stacks = {} }
 						byName[key] = target
 						list[#list + 1] = target
 					end
@@ -101,7 +139,10 @@ function Materialist.MailTargets()
 		end
 	end
 	table.sort(list, function(a, b)
-		return #a.stacks > #b.stacks
+		if a.gear ~= b.gear then
+			return not a.gear
+		end
+		return a.name:lower() < b.name:lower()
 	end)
 	return list
 end

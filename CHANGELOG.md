@@ -1,3 +1,10 @@
+## 1.9.0
+
+- You can name a character to receive your unbound gear, in Options under Mailing: weapons and armour, green or better, that aren't soulbound. It suits an enchanter who disenchants your Bind on Equip finds. At the mailbox the gear gets its own button, such as BoE to Brindle (4), apart from the usual Mail button, even when it goes to your bank alt. Hover it to see what it will attach, and click an attachment to take it back off before pressing Send.
+- At a vendor, Sell, Vendor and Unused rows in the list get a Sell button. One click sells every stack of that item in your bags, one stack at a time, and stops if the vendor closes. Hover it to see how many and for how much; the vendor's Buyback tab has your recent sales.
+- Mail buttons keep their places: they go by name, with the BoE button last, instead of moving around as their counts change.
+- The window is a little wider, so the Quest filter fits.
+
 ## 1.8.3
 
 - No change in game from 1.8.2. This is the first version uploaded to CurseForge and Wago straight from GitHub.

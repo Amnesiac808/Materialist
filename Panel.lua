@@ -4,9 +4,13 @@
 -- setting, plus per-category control over which untrained recipes count.
 -- Reads bags directly, so no bag or tooltip addon can get in its way.
 
-local PANEL_W, PANEL_H = 420, 540
+local PANEL_W, PANEL_H = 460, 540
 local ROW_H = 22
 local PROF_H = 20
+-- At a vendor every row keeps room for a Sell button on the right, so the
+-- columns stay lined up whether or not a row has one.
+local SELL_W, SELL_H = 38, 18
+local SELLABLE = { safe = true, vendor = true, unused = true }
 
 local STATUS_ORDER = { questdone = 1, questold = 2, vendor = 3, safe = 4, unused = 5, alt = 6, keep = 7, needed = 8 }
 local STATUS_LABEL = {
@@ -250,6 +254,21 @@ local function OpenRowMenu(row)
 	end
 end
 
+local function SellButtonTooltip(self)
+	local _, count, copper = Materialist.SellStacks(self.row.itemID)
+	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+	GameTooltip:SetText(("Sell %d to the vendor"):format(count), 1, 1, 1)
+	GameTooltip:AddLine(
+		("For %s. Only what's in your bags; any in the bank stay there."):format(Materialist.CoinText(copper)),
+		0.9,
+		0.9,
+		0.9,
+		true
+	)
+	GameTooltip:AddLine("Changed your mind? The vendor's Buyback tab has your recent sales.", 0.7, 0.7, 0.7, true)
+	GameTooltip:Show()
+end
+
 local function GetRow(i)
 	local row = rows[i]
 	if row then
@@ -270,6 +289,26 @@ local function GetRow(i)
 	row.icon = row:CreateTexture(nil, "ARTWORK")
 	row.icon:SetSize(18, 18)
 	row.icon:SetPoint("LEFT", 2, 0)
+
+	row.sell = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+	row.sell:SetSize(SELL_W, SELL_H)
+	row.sell:SetPoint("RIGHT", -2, 0)
+	if row.sell.SetNormalFontObject then
+		row.sell:SetNormalFontObject("GameFontNormalSmall")
+		row.sell:SetHighlightFontObject("GameFontHighlightSmall")
+	end
+	row.sell:SetText("Sell")
+	row.sell.row = row
+	row.sell:SetScript("OnClick", function(self)
+		if self.row.itemID then
+			Materialist:SellItem(self.row.itemID)
+		end
+	end)
+	row.sell:SetScript("OnEnter", SellButtonTooltip)
+	row.sell:SetScript("OnLeave", function()
+		GameTooltip:Hide()
+	end)
+	row.sell:Hide()
 
 	row.status = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 	row.status:SetPoint("RIGHT", -4, 0)
@@ -491,8 +530,14 @@ RefreshItems = function()
 	if width and width > 0 then
 		content:SetWidth(width)
 	end
+	local atVendor = Materialist.AtVendor()
+	local statusRight = atVendor and -(SELL_W + 6) or -4
 	for i, it in ipairs(visible) do
 		local row = GetRow(i)
+		row.status:ClearAllPoints()
+		row.status:SetPoint("RIGHT", statusRight, 0)
+		local canSell = atVendor and SELLABLE[it.status] and it.count > 0 and not it.hidden and SellPrice(it.itemID) > 0
+		row.sell:SetShown(canSell and true or false)
 		row.itemID, row.bag, row.slot, row.link = it.itemID, it.bag, it.slot, it.link
 		row.icon:SetTexture(it.icon)
 		row.icon:Show()
@@ -517,6 +562,7 @@ RefreshItems = function()
 	if #visible == 0 then
 		local row = GetRow(1)
 		row.itemID, row.bag, row.slot, row.link = nil, nil, nil, nil
+		row.sell:Hide()
 		row.icon:Hide()
 		row.name:SetText(EmptyMessage())
 		row.name:SetTextColor(0.7, 0.7, 0.7)
@@ -607,7 +653,7 @@ local function BuildItemsView()
 	v.mailButtons = {}
 end
 
-local MAX_MAIL_BUTTONS = 3
+local MAX_MAIL_BUTTONS = 4
 local BAR_GAP = 4
 
 local function Plural(n, word)
@@ -625,9 +671,10 @@ end
 local function MailLabels(targets)
 	local seen, clash = {}, false
 	for _, t in ipairs(targets) do
-		local first = Materialist.FirstName(t.name):lower()
-		clash = clash or seen[first] ~= nil
-		seen[first] = true
+		-- A character with both a Mail and a BoE button isn't a clash.
+		local first, full = Materialist.FirstName(t.name):lower(), t.name:lower()
+		clash = clash or (seen[first] ~= nil and seen[first] ~= full)
+		seen[first] = full
 	end
 	local labels = {}
 	for i, t in ipairs(targets) do
@@ -639,7 +686,10 @@ end
 local function MailButtonTooltip(self)
 	local t = self.target
 	GameTooltip:SetOwner(self, "ANCHOR_TOP")
-	GameTooltip:SetText(("Mail to %s"):format(t.name), 1, 1, 1)
+	GameTooltip:SetText((t.gear and "Mail unbound gear to %s" or "Mail to %s"):format(t.name), 1, 1, 1)
+	if t.gear then
+		GameTooltip:AddLine("Weapons and armour, green or better, that aren't soulbound.", 0.7, 0.7, 0.7, true)
+	end
 	local shown = 0
 	for _, stack in ipairs(t.stacks) do
 		if shown == 8 then
@@ -767,7 +817,7 @@ function RefreshMailBar()
 			v.mailButtons[i] = b
 		end
 		b.target = targets[i]
-		b:SetText(("Mail %s (%d)"):format(labels[i], #targets[i].stacks))
+		b:SetText((targets[i].gear and "BoE to %s (%d)" or "Mail %s (%d)"):format(labels[i], #targets[i].stacks))
 		FitButton(b, 100)
 		if i > 1 and room > 0 and x + b:GetWidth() > room then
 			break
@@ -896,8 +946,10 @@ RefreshOptions = function()
 			box:SetText(tostring(S()[box.key]))
 		end
 	end
-	if not v.bankBox:HasFocus() then
-		v.bankBox:SetText(S().bankAlt or "")
+	for _, box in ipairs(v.nameBoxes) do
+		if not box:HasFocus() then
+			box:SetText(S()[box.key] or "")
+		end
 	end
 	local n = 0
 	for _ in pairs(MaterialistDB.overrides) do
@@ -1164,36 +1216,41 @@ local function BuildOptionsView()
 
 	Header("Mailing")
 	Note(
-		"At the mailbox, the Items view shows a Mail button for each character you have items for. A click fills in the name and attaches the items; you press Send. Items marked Mail go to the character that wants them. Type the bank alt's full name, first name and surname."
+		"At the mailbox, the Items view shows a Mail button for each character you have items for. A click fills in the name and attaches the items; you press Send. Items marked Mail go to the character that wants them. Type names in full, first name and surname."
 	)
-	local bankLabel = content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	bankLabel:SetPoint("TOPLEFT", 26, y - 4)
-	bankLabel:SetText("Bank alt")
-	local bankBox = CreateFrame("EditBox", nil, content, "InputBoxTemplate")
-	bankBox:SetSize(120, 20)
-	bankBox:SetPoint("LEFT", bankLabel, "RIGHT", 10, 0)
-	bankBox:SetAutoFocus(false)
-	bankBox:SetMaxLetters(48)
-	bankBox:SetScript("OnEnterPressed", function(self)
-		self:ClearFocus()
-	end)
-	bankBox:SetScript("OnEscapePressed", function(self)
-		self:SetText(S().bankAlt or "")
-		self:ClearFocus()
-	end)
-	bankBox:SetScript("OnEditFocusLost", function(self)
-		local name = (self:GetText() or ""):match("^%s*(.-)%s*$")
-		if name ~= S().bankAlt then
-			S().bankAlt = name
-			Materialist:RefreshListPanel()
-		end
-		self:SetText(S().bankAlt)
-	end)
-	local bankNote = content:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-	bankNote:SetPoint("LEFT", bankBox, "RIGHT", 6, 0)
-	bankNote:SetText("(empty = none)")
-	v.bankBox = bankBox
-	y = y - 30
+	v.nameBoxes = {}
+	local function NameBox(key, label)
+		local fs = content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		fs:SetPoint("TOPLEFT", 26, y - 4)
+		fs:SetText(label)
+		local box = CreateFrame("EditBox", nil, content, "InputBoxTemplate")
+		box:SetSize(120, 20)
+		box:SetPoint("LEFT", fs, "RIGHT", 10, 0)
+		box:SetAutoFocus(false)
+		box:SetMaxLetters(48)
+		box.key = key
+		box:SetScript("OnEnterPressed", function(self)
+			self:ClearFocus()
+		end)
+		box:SetScript("OnEscapePressed", function(self)
+			self:SetText(S()[key] or "")
+			self:ClearFocus()
+		end)
+		box:SetScript("OnEditFocusLost", function(self)
+			local name = (self:GetText() or ""):match("^%s*(.-)%s*$")
+			if name ~= S()[key] then
+				S()[key] = name
+				Materialist:RefreshListPanel()
+			end
+			self:SetText(S()[key])
+		end)
+		local after = content:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+		after:SetPoint("LEFT", box, "RIGHT", 6, 0)
+		after:SetText("(empty = none)")
+		v.nameBoxes[#v.nameBoxes + 1] = box
+		y = y - 30
+	end
+	NameBox("bankAlt", "Bank alt")
 	for _, def in ipairs({
 		{ "keep", "Send Keep items to the bank alt" },
 		{ "safe", "Send Sell items to the bank alt" },
@@ -1212,6 +1269,10 @@ local function BuildOptionsView()
 		v.checks[#v.checks + 1] = cb
 		y = y - 24
 	end
+	NameBox("gearTo", "Unbound gear to")
+	Note(
+		"Weapons and armour, green or better, that aren't soulbound: Bind on Equip gear for your enchanter to disenchant, say. It gets its own BoE button at the mailbox, apart from the Mail button, even if it's your bank alt. Hover it to see what it will attach, and click an attachment to take it back off before pressing Send."
+	)
 
 	Header("Auction house")
 	Toggle(

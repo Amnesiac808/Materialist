@@ -22,6 +22,9 @@ local DEFAULTS = {
 	autoOpenBank = true, -- so do the bank's Put / Take buttons
 	bankAlt = "", -- a character to send materials to; empty for none
 	bankAltSends = { keep = true, safe = false, unused = false },
+	-- A character to send unbound green-or-better weapons and armour to (an
+	-- enchanter, say); empty for none.
+	gearTo = "",
 	borderMarks = false, -- corner icons unless this is on
 	markNeeded = true, -- Needed items get their profession's icon
 	markQuestItems = true,

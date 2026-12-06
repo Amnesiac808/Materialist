@@ -52,6 +52,8 @@ The window shows a Mail button for each of your characters that has items to sen
 
 You can also set a bank alt in Options. It receives your Keep items, and Sell and Unused items too if you want. It doesn't need Materialist installed.
 
+You can also name a character to receive your unbound gear: weapons and armour, green or better, that aren't soulbound. That suits an enchanter who disenchants your Bind on Equip finds. The gear gets its own BoE button, apart from the Mail button, even when it goes to your bank alt. Hover it to see what it will attach, and click an attachment to take it back off before pressing Send.
+
 Soulbound, locked and hidden items are never attached. It won't add items to a mail you've already started for someone else, and it stops if the mailbox closes.
 
 ### At the bank
@@ -59,6 +61,10 @@ Soulbound, locked and hidden items are never attached. It won't add items to a m
 Put in bank and Take from bank each open a menu of verdicts with a stack count, for example Keep (6 stacks). Pick one and every stack of it moves across. The last entry, Everything the list shows, follows the window's current filters and search.
 
 Stacks move one at a time, the same as right-clicking them. Hidden and locked items stay where they are. It stops if the bank or your bags fill up, if the bank closes or if combat starts, and it won't start while a vendor, mailbox or trade window is open.
+
+### At a vendor
+
+With a vendor's window open, each Sell, Vendor and Unused row in the list gets a Sell button. One click sells every stack of that item in your bags, one stack at a time; hover it to see how many and for how much. Bank stacks stay where they are. It stops if the vendor closes, and the vendor's Buyback tab has your recent sales. To have the window open by itself at a vendor, tick A vendor in Options.
 
 ### Vendor or auction house
 
@@ -80,6 +86,7 @@ Prices are kept per realm and faction, and dropped after 30 days.
 - Ignore a profession once it's maxed.
 - Include the bank, and choose which of your other characters count.
 - The bank alt's name, and what it receives.
+- Who receives your unbound gear.
 - Vendor marks on or off, and where auction house prices come from.
 - Where the window opens by itself.
 

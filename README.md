@@ -126,6 +126,13 @@ in the full name and attaches those items, up to the 12 a mail can hold.
   first name and surname, and it receives your Keep items. Just the first
   name works too if Materialist has seen that character. You can also send it Sell and Unused items.
   It doesn't need Materialist or any professions.
+- **Unbound gear** (optional, in Options under *Mailing*): name a character,
+  such as your enchanter, and it receives your weapons and armour that are
+  green or better and not soulbound, the Bind on Equip gear you'd disenchant.
+  The gear gets its own button, such as *BoE to Brindle (4)*, apart from the
+  Mail button, even when it goes to your bank alt. Hover it to see what it
+  will attach, and click an attachment to take it back off before you press
+  Send.
 - **Never sent:** soulbound and locked items, and items you've hidden.
 - **Combat:** it won't fill a mail during combat.
 - **Your mail is safe:** it won't add items to a mail you've already started
@@ -162,6 +169,24 @@ search. So to move just your essences, search "essence" and pick that.
   With the bank closed, "using" an item would use it for real, so it
   checks before every stack. It also won't start with a vendor, mailbox or
   trade window open.
+
+## At a vendor
+
+With a vendor's window open, each Sell, Vendor and Unused row in the list
+gets a **Sell** button on the right. One click sells every stack of that
+item in your bags; hover it first to see how many and for how much. Click
+more rows while it's selling and they join the queue.
+
+- Each stack sells the way a right-click at the vendor sells it, one at a
+  time, so it works with any bag addon.
+- **Only your bags:** stacks in the bank stay there. Hidden items get no
+  button.
+- **If the vendor closes mid-sale**, it stops straight away. With the vendor
+  gone, "using" an item would use it for real (eat it, equip it), so it
+  checks before every stack.
+- **Changed your mind?** The vendor's Buyback tab has your recent sales.
+- The window doesn't open by itself at a vendor unless you tick *A vendor*
+  in Options; `/mats` opens it.
 
 ## Vendor or auction house
 
@@ -242,7 +267,8 @@ items come first.
   shows "train next rank".
 - Include your bank in the list, and check your other characters.
   (Notes there explain the bank's Put / Take buttons.)
-- **Mailing**: your bank alt's name, and which verdicts it receives.
+- **Mailing**: your bank alt's name, which verdicts it receives, and who
+  receives your unbound gear.
 - **Auction house**: Vendor marks on or off, and where auction house prices
   come from.
 - Open the window automatically at the auction house, the mailbox and the
