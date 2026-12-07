@@ -276,6 +276,24 @@ function Materialist.VendorVerdict(itemID, link, status)
 	end
 end
 
+-- The other way round, for any item: what it fetches on the AH after its
+-- cut, when that's more than a vendor pays. nil when it isn't, or when
+-- there's no AH price for it.
+function Materialist.AHBeatsVendor(itemID, link)
+	if not (itemID and MaterialistDB) then
+		return nil
+	end
+	local ah, age, source = Materialist.AHPrice(itemID, link)
+	if not ah or ah <= 0 then
+		return nil
+	end
+	local vendor = Materialist.VendorPrice(itemID)
+	local net = math.floor(ah * (1 - AH_CUT))
+	if net > vendor then
+		return { vendor = vendor, ah = ah, net = net, age = age, source = source }
+	end
+end
+
 ----------------------------------------------------------------------------
 -- Reading search results, whoever searched
 ----------------------------------------------------------------------------

@@ -1,9 +1,12 @@
 -- At a vendor: the Sell button on a list row sells every stack of that item
--- in your bags, one at a time. Each sale is the same as right-clicking the
--- stack with the vendor open, and the vendor's Buyback tab can undo the last
--- few. Bank stacks stay where they are.
+-- in your bags, one at a time, and Sell all does it for every sellable item
+-- the list shows. Each sale is the same as right-clicking the stack with the
+-- vendor open, and the vendor's Buyback tab can undo the last few. Bank
+-- stacks stay where they are. Items the AH pays more for aren't sold, unless
+-- the vendorGuard setting is off.
 
 local STEP = 0.15
+local BUYBACK = _G.BUYBACK_ITEMS_PER_PAGE or 12 -- sales the Buyback tab keeps
 
 local queue, queued = {}, {} -- stacks waiting to be sold; "bag:slot" -> true
 local selling = false
@@ -35,6 +38,16 @@ end
 
 function Materialist.IsSelling()
 	return selling
+end
+
+-- With the vendorGuard setting on, an item the AH pays more for (after its
+-- cut) isn't sold here: it gets no Sell button and Sell all leaves it.
+-- Returns the prices that say so, or nil.
+function Materialist.SellBlocked(itemID, link)
+	if not (MaterialistDB and MaterialistDB.settings.vendorGuard) then
+		return nil
+	end
+	return Materialist.AHBeatsVendor(itemID, link)
 end
 
 -- The unlocked stacks of an item in your bags, with what a vendor pays for
@@ -93,6 +106,11 @@ function Materialist:SellItem(itemID)
 		Say("talk to a vendor first.")
 		return
 	end
+	if Materialist.SellBlocked(itemID) then
+		local name = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(itemID)
+		Say(("the auction house pays more for %s, so it wasn't sold."):format(name or ("item " .. itemID)))
+		return
+	end
 	for _, stack in ipairs((Materialist.SellStacks(itemID))) do
 		local key = stack.bag .. ":" .. stack.slot
 		if not queued[key] then
@@ -104,4 +122,63 @@ function Materialist:SellItem(itemID)
 		selling = true
 		Step()
 	end
+end
+
+-- How many stacks selling all of these items comes to, and for how much.
+function Materialist.SellAllSummary(itemIDs)
+	local stacks, copper = 0, 0
+	for _, itemID in ipairs(itemIDs) do
+		local list, _, value = Materialist.SellStacks(itemID)
+		stacks = stacks + #list
+		copper = copper + value
+	end
+	return stacks, copper
+end
+
+local function SellEach(itemIDs)
+	if not Materialist.AtVendor() then
+		Say("talk to a vendor first.")
+		return
+	end
+	for _, itemID in ipairs(itemIDs) do
+		Materialist:SellItem(itemID)
+	end
+end
+
+-- Sell all. More stacks than the Buyback tab keeps asks first, since the
+-- rest couldn't be bought back.
+function Materialist:SellAll(itemIDs)
+	if not Materialist.AtVendor() then
+		Say("talk to a vendor first.")
+		return
+	end
+	local stacks, copper = Materialist.SellAllSummary(itemIDs)
+	if stacks == 0 then
+		return
+	end
+	if stacks <= BUYBACK or not (StaticPopupDialogs and StaticPopup_Show) then
+		SellEach(itemIDs)
+		return
+	end
+	StaticPopupDialogs.MATERIALIST_SELL_ALL = StaticPopupDialogs.MATERIALIST_SELL_ALL
+		or {
+			text = "%s",
+			button1 = "Sell",
+			button2 = _G.CANCEL or "Cancel",
+			OnAccept = function(_, data)
+				SellEach(data)
+			end,
+			timeout = 0,
+			whileDead = false,
+			hideOnEscape = true,
+			preferredIndex = 3,
+		}
+	local text = ("Sell %d stacks of %d item%s for %s?\n\nThe vendor's Buyback tab only keeps your last %d."):format(
+		stacks,
+		#itemIDs,
+		#itemIDs == 1 and "" or "s",
+		Materialist.CoinText(copper),
+		BUYBACK
+	)
+	StaticPopup_Show("MATERIALIST_SELL_ALL", text, nil, itemIDs)
 end

@@ -32,6 +32,11 @@ local DEFAULTS = {
 	-- from "auto" (the newest there is), "own", "AuctionMaster" or "Auctionator".
 	markVendor = true,
 	ahSource = "auto",
+	-- At a vendor, no Sell button for items the AH pays more for.
+	vendorGuard = true,
+	-- The window's look: "auto" (follows EllesmereUI's look if installed),
+	-- "forever", "classic" or "ellesmere".
+	skin = "auto",
 	-- Border colours sit outside the item-quality palette (grey, white, green,
 	-- blue, purple, orange, gold, heirloom cyan) so a border never reads as one.
 	color = { 1, 0.3, 0.8, 0.55 }, -- pink: sell
@@ -225,7 +230,8 @@ local ReadQuestsSoon = Debounced(1, function()
 	Materialist:RefreshAll()
 end)
 
--- The bank's contents arrive a moment after it opens.
+-- The bank's contents arrive a moment after it opens, so it's read again
+-- then. Changes are read at once: the bank can't be read once it's closed.
 local SnapshotBankSoon = Debounced(0.3, function()
 	Materialist:SnapshotBank()
 	Materialist:RefreshListPanel()
@@ -258,12 +264,11 @@ Materialist:SetScript("OnEvent", function(self, event)
 		-- needs its own refresh.
 		Materialist.ReadQuestItems()
 		Materialist.EnsureHooked()
-		if Materialist.bankOpen then
-			SnapshotBankSoon()
-		end
+		Materialist:SnapshotBank()
 		Materialist:RefreshListPanel()
 	elseif event == "BANKFRAME_OPENED" then
 		Materialist.bankOpen = true
+		Materialist:SnapshotBank()
 		SnapshotBankSoon()
 		if MaterialistDB.settings.autoOpenBank then
 			Materialist:AutoOpenPanel()
@@ -274,7 +279,8 @@ Materialist:SetScript("OnEvent", function(self, event)
 		Materialist:AutoClosePanel()
 		Materialist:RefreshListPanel()
 	elseif event == "PLAYERBANKSLOTS_CHANGED" then
-		SnapshotBankSoon()
+		Materialist:SnapshotBank()
+		Materialist:RefreshListPanel()
 	elseif QUEST_EVENTS[event] then
 		ReadQuestsSoon()
 	elseif event == "SKILL_LINES_CHANGED" then
@@ -329,7 +335,7 @@ local TOGGLES = {
 
 local HELP = "/materialist (or /mats) opens the window. Also: options, horizon <points>, on, off, icons, borders, maxon, maxoff, "
 	.. "untrainedon, untrainedoff, sodon, sodoff, tooltipon, tooltipoff, vendoron, vendoroff, color r g b [a], keepcolor r g b [a], "
-	.. "ahcheck (check AH prices, or stop), refresh, status, debug [recipe name]"
+	.. "ahcheck (check AH prices, or stop), skin auto|modern|forever|classic|ellesmere|elvui, refresh, status, debug [recipe name]"
 
 SLASH_MATERIALIST1 = "/materialist"
 SLASH_MATERIALIST2 = "/mats"
@@ -371,6 +377,18 @@ SlashCmdList["MATERIALIST"] = function(msg)
 		else
 			Say(("usage /materialist %s <r> <g> <b> [alpha]  (each 0-1)"):format(cmd))
 		end
+	elseif cmd == "skin" then
+		local Skin = Materialist.Skin
+		local ALIASES = { automatic = "auto", wowforever = "forever", eui = "ellesmere", ellesmereui = "ellesmere", elv = "elvui" }
+		local want = rest:lower():gsub("%s+", "")
+		want = ALIASES[want] or want
+		for _, choice in ipairs(Skin.CHOICES) do
+			if choice == want then
+				Skin.Set(choice)
+				return
+			end
+		end
+		Say(("window skin: %s. Choices: %s."):format(Skin.Label(settings.skin), table.concat(Skin.Offered(settings.skin), ", ")))
 	elseif cmd == "ahcheck" then
 		Materialist:CheckAHPrices()
 	elseif cmd == "refresh" then

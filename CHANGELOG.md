@@ -1,3 +1,15 @@
+## 1.10.0
+
+- Window skins, in Options under Window skin or with /mats skin. Materialist draws three of its own: Modern (flat and dark, with thin borders and a green accent), WoW Forever (the game's own look, as before) and Classic (the vanilla dialog box, with the title on a banner and each list in a bordered box). With EllesmereUI or ElvUI installed, the window can wear that addon's skin instead, in your theme. EllesmereUI's skin comes from its Blizzard Skins+ module; with that module off, you get Modern in EllesmereUI's accent colour and font. Automatic, the default, matches your UI: EllesmereUI's own look (its Classic WoW UI, Blizzard or WoW Forever style, or its own), or ElvUI's, or WoW Forever without either. A new skin goes on after a reload; Options has a button for it.
+- At a vendor, items the auction house pays more for, after its 5% cut, get no Sell button and Sell all leaves them. A grey AH sits where the button would be; hover it to see both prices. It's on by default: untick "Don't vendor what the AH pays more for", under Auction house in Options, to sell them anyway. Items with no AH price yet can still be sold.
+
+## 1.9.1
+
+- At a vendor, Sell all in the bottom bar sells every item in the list that has a Sell button, following the list's filters and search. Over 12 stacks it asks first, as the vendor's Buyback tab only keeps your last 12.
+- Fixed the remembered bank being emptied, so the list stopped showing what's in your bank once you'd left it. It's read only while the bank is open now; visit your bank once to fill it in again.
+- Fixed a character that stopped needing anything (every profession maxed, say) keeping its old list, so your other characters went on marking items Mail for it.
+- A profession you've unlearned is forgotten, instead of its recipes still deciding verdicts.
+
 ## 1.9.0
 
 - You can name a character to receive your unbound gear, in Options under Mailing: weapons and armour, green or better, that aren't soulbound. It suits an enchanter who disenchants your Bind on Equip finds. At the mailbox the gear gets its own button, such as BoE to Brindle (4), apart from the usual Mail button, even when it goes to your bank alt. Hover it to see what it will attach, and click an attachment to take it back off before pressing Send.

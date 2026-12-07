@@ -177,6 +177,11 @@ gets a **Sell** button on the right. One click sells every stack of that
 item in your bags; hover it first to see how many and for how much. Click
 more rows while it's selling and they join the queue.
 
+**Sell all**, in the bar at the bottom, does the same for every row with a
+Sell button. It follows the list's filters and search, so untick *Unused*
+(say) to keep those. Over 12 stacks it asks first, since the vendor's
+Buyback tab only keeps your last 12.
+
 - Each stack sells the way a right-click at the vendor sells it, one at a
   time, so it works with any bag addon.
 - **Only your bags:** stacks in the bank stay there. Hidden items get no
@@ -184,6 +189,12 @@ more rows while it's selling and they join the queue.
 - **If the vendor closes mid-sale**, it stops straight away. With the vendor
   gone, "using" an item would use it for real (eat it, equip it), so it
   checks before every stack.
+- **Worth more on the auction house?** An item whose AH price, after the
+  AH's 5% cut, beats what the vendor pays gets no Sell button: a grey **AH**
+  sits there instead (hover it for both prices), and Sell all leaves it.
+  Untick *Don't vendor what the AH pays more for* in Options to sell those
+  anyway. An item with no AH price yet can still be sold, so check AH prices
+  first (see *Vendor or auction house*).
 - **Changed your mind?** The vendor's Buyback tab has your recent sales.
 - The window doesn't open by itself at a vendor unless you tick *A vendor*
   in Options; `/mats` opens it.
@@ -269,8 +280,11 @@ items come first.
   (Notes there explain the bank's Put / Take buttons.)
 - **Mailing**: your bank alt's name, which verdicts it receives, and who
   receives your unbound gear.
-- **Auction house**: Vendor marks on or off, and where auction house prices
-  come from.
+- **Auction house**: Vendor marks on or off, where auction house prices
+  come from, and whether items the AH pays more for can be sold at a vendor
+  (not by default).
+- **Window skin**: Modern, WoW Forever, Classic, EllesmereUI, ElvUI or
+  Automatic (see *Skins*).
 - Open the window automatically at the auction house, the mailbox and the
   bank (all on by default), or a vendor. It closes again when you leave,
   unless you'd opened it yourself.
@@ -278,6 +292,35 @@ items come first.
   haven't learned yet. Untick one, such as Camping if you'll never build
   those, and Materialist stops keeping materials for it.
 - **Your other characters**: tick or untick each one.
+
+## Skins
+
+Pick the window's look in Options under *Window skin*, or with
+`/mats skin`:
+
+- **Modern**: Materialist's own flat, dark look, with thin borders and a
+  green accent. No other addon needed.
+- **WoW Forever**: the game's own window, buttons and boxes.
+- **Classic**: the vanilla dialog box, a dark background in a stone border
+  with the title on a banner, and each list in a bordered box. It's all art
+  that ships with the game.
+- **EllesmereUI**: if you have EllesmereUI, it paints the window in your
+  theme and accent colour, through its skinning API. You can also switch it
+  off on EllesmereUI's side, under Blizzard Skins+ > Window Skins >
+  Third-Party Addons. The skin comes from EllesmereUI's **Blizzard Skins+**
+  module: with that module disabled, you get Modern in EllesmereUI's accent
+  colour and font instead (*EllesmereUI colours* in the menu).
+- **ElvUI**: if you have ElvUI, its Skins module styles the window the way
+  it styles the game's own.
+- **Automatic** (the default): whichever matches your UI. With EllesmereUI,
+  its Classic WoW UI gets Classic, its Blizzard or WoW Forever style gets
+  WoW Forever, and its own style gets EllesmereUI. With ElvUI, it's ElvUI.
+  With neither, it's WoW Forever.
+
+The menu only lists EllesmereUI and ElvUI when they're installed.
+
+A new skin goes on after a `/reload`; Options shows a *Reload to apply*
+button until then.
 
 ## Bag marking
 
@@ -323,6 +366,8 @@ depends on the bag addon.
 - `/materialist tooltipon` / `tooltipoff`: tooltip verdicts
 - `/materialist vendoron` / `vendoroff`: Vendor marks
 - `/materialist ahcheck`: check AH prices, or stop (at the auction house)
+- `/materialist skin auto|modern|forever|classic|ellesmere|elvui`: the
+  window's skin
 - `/materialist untrainedon` / `untrainedoff`: count untrained recipes
 - `/materialist sodon` / `sodoff`: count untrained Season of Discovery recipes
 - `/materialist maxon` / `maxoff`: ignore maxed professions

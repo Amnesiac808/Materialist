@@ -350,17 +350,26 @@ local function MyRealm()
 	return NormRealm(GetNormalizedRealmName and GetNormalizedRealmName() or (GetRealmName and GetRealmName()))
 end
 
+-- Saved whenever this character has a scanned profession, even with nothing
+-- on it: up to 1.9.0 an empty list wasn't saved, so a character that stopped
+-- needing anything (every profession maxed, say) kept its old list and the
+-- others went on marking items Mail for it.
 local function SaveSummary()
 	local guid = UnitGUID and UnitGUID("player")
 	if not guid then
 		return
 	end
 	local items, any = {}, false
+	for _, prof in pairs(Materialist.Professions()) do
+		if prof.recipes then
+			any = true
+			break
+		end
+	end
 	for itemID, e in pairs(index) do
 		local list = e.need or e.keep
 		if list then
 			items[itemID] = (e.need and "n" or "k") .. (list[1].p or "")
-			any = true
 		end
 	end
 	for itemID, line in pairs(TOOLS) do
@@ -464,7 +473,45 @@ local function WithAlts(itemID, status, e)
 	return "alt", entry
 end
 
+-- A profession you've unlearned: its saved recipes would go on deciding
+-- verdicts, and the window would offer to open it. Only once the game lists
+-- at least one profession, so a login that hasn't loaded them yet can't wipe
+-- your scans (AuctionMaster prunes the same way). On Forever the list
+-- includes First Aid.
+local function ForgetUnlearned()
+	if not (GetProfessions and GetProfessionInfo) then
+		return
+	end
+	local profs, current, any = { GetProfessions() }, {}, false
+	for i = 1, 8 do
+		if profs[i] then
+			local ok, _, _, _, _, _, _, skillLine = pcall(GetProfessionInfo, profs[i])
+			if ok and skillLine then
+				current[tostring(skillLine)] = true
+				any = true
+			end
+		end
+	end
+	if not any then
+		return
+	end
+	local saved, left = Materialist.Professions(), false
+	for key in pairs(saved) do
+		if current[key] then
+			left = true
+		else
+			saved[key] = nil
+		end
+	end
+	-- Nothing scanned left: other characters shouldn't keep mailing it items.
+	local guid = UnitGUID and UnitGUID("player")
+	if not left and guid then
+		MaterialistDB.alts[guid] = nil
+	end
+end
+
 function BuildIndex()
+	ForgetUnlearned()
 	local s = Settings()
 	local cap = tonumber(s.maxSkill) or 300
 	local crafting, known = Materialist.GetCraftingProfessions()

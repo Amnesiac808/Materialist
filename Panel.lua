@@ -47,19 +47,38 @@ local panel, itemsView, optionsView
 local rows, profLines, catHeaders, catChecks = {}, {}, {}, {}
 local searchText = ""
 local visibleIDs = {} -- item IDs the list is showing, for "Everything the list shows"
+local sellableShown = {} -- item IDs of shown rows with a Sell button, for Sell all
 local autoOpened = false
 local refreshQueued = false
 
 local RefreshItems, RefreshOptions, RefreshMailBar
 
+local Skin = Materialist.Skin
+
 local function S()
 	return MaterialistDB.settings
+end
+
+local function Text(parent, template)
+	local fs = parent:CreateFontString(nil, "OVERLAY", template)
+	Skin.Text(fs)
+	return fs
 end
 
 local function MakeButton(parent, text, width)
 	local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
 	b:SetSize(width, 22)
 	b:SetText(text)
+	Skin.Button(b)
+	return b
+end
+
+-- Items / Options along the top.
+local function MakeTab(parent, text, width)
+	local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+	b:SetSize(width, 22)
+	b:SetText(text)
+	Skin.Tab(b)
 	return b
 end
 
@@ -73,8 +92,9 @@ end
 local function CreateCheck(parent, label, tip)
 	local cb = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
 	cb:SetSize(22, 22)
-	cb.label = cb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	cb.label = Text(cb, "GameFontHighlightSmall")
 	cb.label:SetPoint("LEFT", cb, "RIGHT", 1, 0)
+	Skin.Check(cb)
 	SetCheckLabel(cb, label)
 	cb.tip = tip
 	cb:SetScript("OnClick", function(self)
@@ -172,7 +192,8 @@ local function GetProfLine(i)
 	line.icon = line:CreateTexture(nil, "ARTWORK")
 	line.icon:SetSize(16, 16)
 	line.icon:SetPoint("LEFT", 4, 0)
-	line.text = line:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	Skin.Icon(line.icon)
+	line.text = Text(line, "GameFontHighlightSmall")
 	line.text:SetPoint("LEFT", line.icon, "RIGHT", 6, 0)
 	line.open = MakeButton(line, "Scan", 56)
 	line.open:SetHeight(18)
@@ -182,7 +203,7 @@ local function GetProfLine(i)
 	line.open:SetScript("OnClick", function()
 		print("|cff33ff99Materialist|r: professions can't be opened during combat -- try again after, or open it from your spellbook.")
 	end)
-	line.state = line:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	line.state = Text(line, "GameFontHighlightSmall")
 	line.state:SetPoint("RIGHT", line.open, "LEFT", -8, 0)
 	profLines[i] = line
 	return line
@@ -254,9 +275,36 @@ local function OpenRowMenu(row)
 	end
 end
 
-local function SellButtonTooltip(self)
-	local _, count, copper = Materialist.SellStacks(self.row.itemID)
+-- In place of the Sell button on an item the AH pays more for.
+local function AHTagTooltip(self)
+	local b = self.blocked
+	if not b then
+		return
+	end
+	local age = Materialist.AgeText(b.age)
 	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+	GameTooltip:SetText("Worth more on the auction house", 1, 1, 1)
+	GameTooltip:AddLine(
+		("Vendor %s. AH %s, %s after its 5%% cut (%s%s)."):format(
+			Materialist.CoinText(b.vendor),
+			Materialist.CoinText(b.ah),
+			Materialist.CoinText(b.net),
+			b.source or "?",
+			age and (", " .. age) or ""
+		),
+		0.9,
+		0.9,
+		0.9,
+		true
+	)
+	GameTooltip:AddLine("So it has no Sell button here, and Sell all leaves it.", 0.9, 0.9, 0.9, true)
+	GameTooltip:AddLine("To sell it here anyway, untick \"Don't vendor what the AH pays more for\" in Options.", 0.7, 0.7, 0.7, true)
+	GameTooltip:Show()
+end
+
+local function SellButtonTooltip(self)
+	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+	local _, count, copper = Materialist.SellStacks(self.row.itemID)
 	GameTooltip:SetText(("Sell %d to the vendor"):format(count), 1, 1, 1)
 	GameTooltip:AddLine(
 		("For %s. Only what's in your bags; any in the bank stay there."):format(Materialist.CoinText(copper)),
@@ -289,6 +337,7 @@ local function GetRow(i)
 	row.icon = row:CreateTexture(nil, "ARTWORK")
 	row.icon:SetSize(18, 18)
 	row.icon:SetPoint("LEFT", 2, 0)
+	Skin.Icon(row.icon)
 
 	row.sell = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
 	row.sell:SetSize(SELL_W, SELL_H)
@@ -298,6 +347,7 @@ local function GetRow(i)
 		row.sell:SetHighlightFontObject("GameFontHighlightSmall")
 	end
 	row.sell:SetText("Sell")
+	Skin.Button(row.sell, true)
 	row.sell.row = row
 	row.sell:SetScript("OnClick", function(self)
 		if self.row.itemID then
@@ -310,17 +360,30 @@ local function GetRow(i)
 	end)
 	row.sell:Hide()
 
-	row.status = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	row.ahTag = CreateFrame("Frame", nil, row)
+	row.ahTag:SetSize(SELL_W, SELL_H)
+	row.ahTag:SetPoint("RIGHT", -2, 0)
+	row.ahTag:EnableMouse(true)
+	local tag = Text(row.ahTag, "GameFontDisableSmall")
+	tag:SetPoint("CENTER")
+	tag:SetText("AH")
+	row.ahTag:SetScript("OnEnter", AHTagTooltip)
+	row.ahTag:SetScript("OnLeave", function()
+		GameTooltip:Hide()
+	end)
+	row.ahTag:Hide()
+
+	row.status = Text(row, "GameFontNormalSmall")
 	row.status:SetPoint("RIGHT", -4, 0)
 	row.status:SetWidth(76)
 	row.status:SetJustifyH("RIGHT")
 
-	row.count = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	row.count = Text(row, "GameFontHighlightSmall")
 	row.count:SetPoint("RIGHT", row.status, "LEFT", -6, 0)
 	row.count:SetWidth(40)
 	row.count:SetJustifyH("RIGHT")
 
-	row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	row.name = Text(row, "GameFontHighlightSmall")
 	row.name:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
 	row.name:SetPoint("RIGHT", row.count, "LEFT", -6, 0)
 	row.name:SetJustifyH("LEFT")
@@ -382,12 +445,20 @@ local SellPrice = Materialist.VendorPrice
 local Containers = Materialist.Containers
 
 -- Remembers what's in the bank while it's open, so the list can still show
--- it after you've walked away.
+-- it after you've walked away. Only read while the bank is open: once it
+-- closes the game reports it empty, and up to 1.9.0 a late read saved that
+-- over the real contents. A bank with no slots at all can't be read yet, so
+-- the last good copy is kept.
 function Materialist:SnapshotBank()
+	if not Materialist.bankOpen then
+		return
+	end
 	local _, bank = Containers()
-	local items = {}
+	local items, slots = {}, 0
 	for _, bag in ipairs(bank) do
-		for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+		local n = C_Container.GetContainerNumSlots(bag) or 0
+		slots = slots + n
+		for slot = 1, n do
 			local info = C_Container.GetContainerItemInfo(bag, slot)
 			if info and info.itemID then
 				local rec = items[info.itemID]
@@ -399,7 +470,9 @@ function Materialist:SnapshotBank()
 			end
 		end
 	end
-	MaterialistCharDB.bank = { at = time(), items = items }
+	if slots > 0 then
+		MaterialistCharDB.bank = { at = time(), items = items }
+	end
 end
 
 local function NewItem(byID, list, itemID, link, icon, quality)
@@ -532,12 +605,19 @@ RefreshItems = function()
 	end
 	local atVendor = Materialist.AtVendor()
 	local statusRight = atVendor and -(SELL_W + 6) or -4
+	sellableShown = {}
 	for i, it in ipairs(visible) do
 		local row = GetRow(i)
 		row.status:ClearAllPoints()
 		row.status:SetPoint("RIGHT", statusRight, 0)
 		local canSell = atVendor and SELLABLE[it.status] and it.count > 0 and not it.hidden and SellPrice(it.itemID) > 0
-		row.sell:SetShown(canSell and true or false)
+		local blocked = canSell and Materialist.SellBlocked(it.itemID, it.link) or nil
+		row.sell:SetShown((canSell and not blocked) and true or false)
+		row.ahTag:SetShown(blocked and true or false)
+		row.ahTag.blocked = blocked
+		if canSell and not blocked then
+			sellableShown[#sellableShown + 1] = it.itemID
+		end
 		row.itemID, row.bag, row.slot, row.link = it.itemID, it.bag, it.slot, it.link
 		row.icon:SetTexture(it.icon)
 		row.icon:Show()
@@ -563,6 +643,7 @@ RefreshItems = function()
 		local row = GetRow(1)
 		row.itemID, row.bag, row.slot, row.link = nil, nil, nil, nil
 		row.sell:Hide()
+		row.ahTag:Hide()
 		row.icon:Hide()
 		row.name:SetText(EmptyMessage())
 		row.name:SetTextColor(0.7, 0.7, 0.7)
@@ -586,8 +667,9 @@ end
 
 local function BuildItemsView()
 	local v = CreateFrame("Frame", nil, panel)
-	v:SetPoint("TOPLEFT", 12, -58)
-	v:SetPoint("BOTTOMRIGHT", -12, 10)
+	local side, bottom = Skin.Margins()
+	v:SetPoint("TOPLEFT", side, -58)
+	v:SetPoint("BOTTOMRIGHT", -side, bottom)
 	itemsView = v
 
 	v.profBox = CreateFrame("Frame", nil, v)
@@ -599,13 +681,14 @@ local function BuildItemsView()
 	search:SetSize(160, 20)
 	search:SetPoint("TOPLEFT", v.profBox, "BOTTOMLEFT", 8, -8)
 	search:SetAutoFocus(false)
+	Skin.EditBox(search)
 	search:HookScript("OnTextChanged", function(self)
 		searchText = (self:GetText() or ""):lower()
 		RefreshItems()
 	end)
 	v.search = search
 
-	v.countText = v:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	v.countText = Text(v, "GameFontDisableSmall")
 	v.countText:SetPoint("LEFT", search, "RIGHT", 12, 0)
 
 	v.filters = {}
@@ -636,10 +719,11 @@ local function BuildItemsView()
 	content:SetSize(PANEL_W - 60, ROW_H)
 	scroll:SetScrollChild(content)
 	v.scroll, v.content = scroll, content
+	Skin.ScrollFrame(scroll)
 
-	v.value = v:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	v.value = Text(v, "GameFontHighlightSmall")
 	v.value:SetPoint("BOTTOMLEFT", 2, 18)
-	v.hint = v:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	v.hint = Text(v, "GameFontDisableSmall")
 	v.hint:SetPoint("BOTTOMLEFT", 2, 4)
 	v.hint:SetText("Drag or click to pick up. Shift-click to link. Right-click for options.")
 
@@ -787,6 +871,27 @@ local function AHButtonTooltip(self)
 	GameTooltip:Show()
 end
 
+local function SellAllTooltip(self)
+	local stacks, copper = Materialist.SellAllSummary(sellableShown)
+	GameTooltip:SetOwner(self, "ANCHOR_TOP")
+	GameTooltip:SetText("Sell all", 1, 1, 1)
+	GameTooltip:AddLine(
+		("Sells every item in the list with a Sell button: %s from your bags, for %s."):format(Plural(stacks, "stack"), CoinText(copper)),
+		0.9,
+		0.9,
+		0.9,
+		true
+	)
+	GameTooltip:AddLine(
+		"Follows the list's filters and search, so untick Unused, say, to keep those. Items worth more on the AH are left. Over 12 stacks it asks first: the vendor's Buyback tab only keeps your last 12.",
+		0.7,
+		0.7,
+		0.7,
+		true
+	)
+	GameTooltip:Show()
+end
+
 local function BankButton(direction, label)
 	local b = MakeButton(itemsView.mailBar, label, 120)
 	b.direction = direction
@@ -870,7 +975,24 @@ function RefreshMailBar()
 		v.ahButton:SetShown(ah and true or false)
 	end
 
-	local bar = shown > 0 or bank or ah
+	local vendor = shown == 0 and not bank and not ah and Materialist.AtVendor()
+	if vendor and not v.sellAllButton then
+		v.sellAllButton = MakeButton(v.mailBar, "Sell all", 120)
+		v.sellAllButton:SetPoint("LEFT", v.mailBar, "LEFT", 0, 0)
+		v.sellAllButton:SetScript("OnClick", function()
+			Materialist:SellAll(sellableShown)
+		end)
+		v.sellAllButton:SetScript("OnEnter", SellAllTooltip)
+		v.sellAllButton:SetScript("OnLeave", HideTooltip)
+	end
+	if v.sellAllButton then
+		v.sellAllButton:SetText(("Sell all (%d)"):format(#sellableShown))
+		FitButton(v.sellAllButton, 120)
+		v.sellAllButton:SetShown(vendor and true or false)
+		v.sellAllButton:SetEnabled(#sellableShown > 0 and not Materialist.IsSelling())
+	end
+
+	local bar = shown > 0 or bank or ah or vendor
 	v.mailBar:SetShown(bar and true or false)
 	v.scroll:SetPoint("BOTTOMRIGHT", v, "BOTTOMRIGHT", -24, bar and 62 or 36)
 end
@@ -884,9 +1006,9 @@ local altChecks = {}
 
 local function RefreshAltList(v, y)
 	if not altHeader then
-		altHeader = v.content:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+		altHeader = Text(v.content, "GameFontNormal")
 		altHeader:SetText("Your other characters")
-		altEmpty = v.content:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+		altEmpty = Text(v.content, "GameFontDisableSmall")
 		altEmpty:SetWidth(PANEL_W - 80)
 		altEmpty:SetJustifyH("LEFT")
 		altEmpty:SetText("None yet. Log in on another character and scan its professions; it'll show up here.")
@@ -956,6 +1078,9 @@ RefreshOptions = function()
 		n = n + 1
 	end
 	v.sourceButton:SetText(Materialist.AHSourceLabel(S().ahSource))
+	v.skinButton:SetText(Skin.Label(S().skin))
+	FitButton(v.skinButton, 190)
+	v.reloadButton:SetShown(Skin.NeedsReload())
 	v.clearOverrides:SetText(("Clear my item overrides (%d)"):format(n))
 	v.clearOverrides:SetEnabled(n > 0)
 
@@ -978,7 +1103,7 @@ RefreshOptions = function()
 			hi = hi + 1
 			local h = catHeaders[hi]
 			if not h then
-				h = v.content:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+				h = Text(v.content, "GameFontNormalSmall")
 				catHeaders[hi] = h
 			end
 			h:ClearAllPoints()
@@ -1057,10 +1182,38 @@ local function OpenSourceMenu(owner)
 	end)
 end
 
+-- Without the game's menus, each click moves on to the next choice.
+local function OpenSkinMenu(owner)
+	local choices = Skin.Offered(S().skin)
+	if not (MenuUtil and MenuUtil.CreateContextMenu) then
+		local at = 1
+		for i, c in ipairs(choices) do
+			if c == S().skin then
+				at = i
+			end
+		end
+		Skin.Set(choices[at % #choices + 1])
+		return
+	end
+	MenuUtil.CreateContextMenu(owner, function(_, root)
+		root:CreateTitle("Window skin")
+		for _, c in ipairs(choices) do
+			local label = Skin.Label(c)
+			if c == S().skin then
+				label = label .. "  (chosen)"
+			end
+			root:CreateButton(label, function()
+				Skin.Set(c)
+			end)
+		end
+	end)
+end
+
 local function BuildOptionsView()
 	local v = CreateFrame("Frame", nil, panel)
-	v:SetPoint("TOPLEFT", 12, -58)
-	v:SetPoint("BOTTOMRIGHT", -12, 10)
+	local side, bottom = Skin.Margins()
+	v:SetPoint("TOPLEFT", side, -58)
+	v:SetPoint("BOTTOMRIGHT", -side, bottom)
 	v:Hide()
 	optionsView = v
 
@@ -1071,17 +1224,18 @@ local function BuildOptionsView()
 	content:SetSize(PANEL_W - 60, 1)
 	scroll:SetScrollChild(content)
 	v.content = content
+	Skin.ScrollFrame(scroll)
 	v.checks = {}
 
 	local y = -2
 	local function Header(text)
-		local fs = content:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+		local fs = Text(content, "GameFontNormal")
 		fs:SetPoint("TOPLEFT", 2, y)
 		fs:SetText(text)
 		y = y - 22
 	end
 	local function Note(text)
-		local fs = content:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+		local fs = Text(content, "GameFontDisableSmall")
 		fs:SetPoint("TOPLEFT", 4, y)
 		fs:SetWidth(PANEL_W - 80)
 		fs:SetJustifyH("LEFT")
@@ -1103,13 +1257,14 @@ local function BuildOptionsView()
 	end
 	v.numbers = {}
 	local function Number(key, label, note, minimum)
-		local fs = content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		local fs = Text(content, "GameFontHighlightSmall")
 		fs:SetPoint("TOPLEFT", 26, y - 4)
 		fs:SetText(label)
 		local box = CreateFrame("EditBox", nil, content, "InputBoxTemplate")
 		box:SetSize(44, 20)
 		box:SetPoint("LEFT", fs, "RIGHT", 10, 0)
 		box:SetAutoFocus(false)
+		Skin.EditBox(box, true)
 		box:SetNumeric(true)
 		box:SetMaxLetters(4)
 		box.key = key
@@ -1128,7 +1283,7 @@ local function BuildOptionsView()
 			end
 			self:SetText(tostring(S()[key]))
 		end)
-		local after = content:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+		local after = Text(content, "GameFontDisableSmall")
 		after:SetPoint("LEFT", box, "RIGHT", 6, 0)
 		after:SetText(note)
 		v.numbers[#v.numbers + 1] = box
@@ -1220,13 +1375,14 @@ local function BuildOptionsView()
 	)
 	v.nameBoxes = {}
 	local function NameBox(key, label)
-		local fs = content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		local fs = Text(content, "GameFontHighlightSmall")
 		fs:SetPoint("TOPLEFT", 26, y - 4)
 		fs:SetText(label)
 		local box = CreateFrame("EditBox", nil, content, "InputBoxTemplate")
 		box:SetSize(120, 20)
 		box:SetPoint("LEFT", fs, "RIGHT", 10, 0)
 		box:SetAutoFocus(false)
+		Skin.EditBox(box, true)
 		box:SetMaxLetters(48)
 		box.key = key
 		box:SetScript("OnEnterPressed", function(self)
@@ -1244,7 +1400,7 @@ local function BuildOptionsView()
 			end
 			self:SetText(S()[key])
 		end)
-		local after = content:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+		local after = Text(content, "GameFontDisableSmall")
 		after:SetPoint("LEFT", box, "RIGHT", 6, 0)
 		after:SetText("(empty = none)")
 		v.nameBoxes[#v.nameBoxes + 1] = box
@@ -1280,7 +1436,7 @@ local function BuildOptionsView()
 		"Flag items that sell for more at a vendor than on the AH",
 		"Compares what a vendor pays with the AH price less its 5% cut. Any item you could sell counts, not only materials; ones you're keeping never do. The mark is a small vendor bag."
 	)
-	local sourceLabel = content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	local sourceLabel = Text(content, "GameFontHighlightSmall")
 	sourceLabel:SetPoint("TOPLEFT", 26, y - 4)
 	sourceLabel:SetText("AH prices from")
 	local source = MakeButton(content, "", 190)
@@ -1288,8 +1444,32 @@ local function BuildOptionsView()
 	source:SetScript("OnClick", OpenSourceMenu)
 	v.sourceButton = source
 	y = y - 30
+	Toggle(
+		"vendorGuard",
+		"Don't vendor what the AH pays more for",
+		"At a vendor, items whose AH price, less its 5% cut, beats what the vendor pays get no Sell button (a grey AH sits there instead; hover it for the prices), and Sell all leaves them. Items with no AH price yet can still be sold, so check AH prices first."
+	)
 	Note(
 		"Newest available uses whichever price is most recent: Materialist's own check, or AuctionMaster or Auctionator if you have them. At the auction house the Items view has a Check AH prices button that searches each item you could sell, about one a second. Searches you make there yourself count too."
+	)
+
+	Header("Window skin")
+	local skinLabel = Text(content, "GameFontHighlightSmall")
+	skinLabel:SetPoint("TOPLEFT", 26, y - 4)
+	skinLabel:SetText("Skin")
+	local skin = MakeButton(content, "", 190)
+	skin:SetPoint("LEFT", skinLabel, "RIGHT", 10, 0)
+	skin:SetScript("OnClick", OpenSkinMenu)
+	v.skinButton = skin
+	local reload = MakeButton(content, "Reload to apply", 120)
+	reload:SetPoint("LEFT", skin, "RIGHT", 6, 0)
+	reload:SetScript("OnClick", function()
+		ReloadUI()
+	end)
+	v.reloadButton = reload
+	y = y - 30
+	Note(
+		"Modern is flat and dark. WoW Forever is the game's own look, and Classic the vanilla dialog box with its banner. With EllesmereUI or ElvUI installed, the window can wear its skin instead. EllesmereUI's skin needs its Blizzard Skins+ module; without it, you get Modern in EllesmereUI's colours and font. Automatic matches your UI: EllesmereUI's look, or ElvUI's, or WoW Forever without either. A new skin goes on when you reload."
 	)
 
 	Header("Open this window automatically at")
@@ -1312,7 +1492,7 @@ local function BuildOptionsView()
 		"Untick a category to stop keeping materials for it, e.g. Camping if you'll never build those. Hover a Keep item to see which recipes are holding on to it."
 	)
 	v.catTop = y
-	v.catEmpty = content:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	v.catEmpty = Text(content, "GameFontDisableSmall")
 	v.catEmpty:SetPoint("TOPLEFT", 4, y)
 	v.catEmpty:SetText("Scan a profession to see its categories here.")
 end
@@ -1336,13 +1516,8 @@ local function ShowView(name)
 	panel.view = name
 	itemsView:SetShown(name == "items")
 	optionsView:SetShown(name == "options")
-	if name == "items" then
-		panel.itemsTab:LockHighlight()
-		panel.optionsTab:UnlockHighlight()
-	else
-		panel.optionsTab:LockHighlight()
-		panel.itemsTab:UnlockHighlight()
-	end
+	Skin.SelectTab(panel.itemsTab, name == "items")
+	Skin.SelectTab(panel.optionsTab, name == "options")
 	RefreshCurrent()
 end
 
@@ -1350,8 +1525,10 @@ local function BuildPanel()
 	if panel then
 		return
 	end
+	Skin.Start()
 	panel = CreateFrame("Frame", "MaterialistFrame", UIParent, "BasicFrameTemplateWithInset")
 	panel:SetSize(PANEL_W, PANEL_H)
+	Skin.Window(panel, "Materialist")
 	local p = S().point
 	if p then
 		panel:SetPoint(p[1], UIParent, p[2], p[3], p[4])
@@ -1374,12 +1551,12 @@ local function BuildPanel()
 	panel:Hide()
 	tinsert(UISpecialFrames, "MaterialistFrame")
 
-	panel.itemsTab = MakeButton(panel, "Items", 90)
-	panel.itemsTab:SetPoint("TOPLEFT", 12, -30)
+	panel.itemsTab = MakeTab(panel, "Items", 90)
+	panel.itemsTab:SetPoint("TOPLEFT", (Skin.Margins()), -30)
 	panel.itemsTab:SetScript("OnClick", function()
 		ShowView("items")
 	end)
-	panel.optionsTab = MakeButton(panel, "Options", 90)
+	panel.optionsTab = MakeTab(panel, "Options", 90)
 	panel.optionsTab:SetPoint("LEFT", panel.itemsTab, "RIGHT", 4, 0)
 	panel.optionsTab:SetScript("OnClick", function()
 		ShowView("options")

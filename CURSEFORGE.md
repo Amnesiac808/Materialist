@@ -46,6 +46,10 @@ The Items view lists every material with a verdict, and anything marked Vendor, 
 
 The window opens by itself at the auction house, mailbox and bank, and closes when you leave unless you opened it yourself. Each of these can be turned off in Options, and the vendor can be turned on.
 
+### Skins
+
+Pick the window's look in Options or with `/mats skin`. Materialist draws three of its own: Modern (flat and dark, with a green accent), WoW Forever (the game's own) and Classic (the vanilla dialog box with its banner). If you use EllesmereUI or ElvUI, the window can wear its skin instead, in your theme. (EllesmereUI's skin needs its Blizzard Skins+ module; without it you get Modern in EllesmereUI's colours and font.) Automatic, the default, matches your UI: EllesmereUI's look, or ElvUI's, or WoW Forever without either. A new skin goes on after a reload.
+
 ### At the mailbox
 
 The window shows a Mail button for each of your characters that has items to send. Clicking it fills in the name and attaches the items, up to 12 per mail. You press Send yourself. If there are more than 12, send that mail and click again.
@@ -64,7 +68,7 @@ Stacks move one at a time, the same as right-clicking them. Hidden and locked it
 
 ### At a vendor
 
-With a vendor's window open, each Sell, Vendor and Unused row in the list gets a Sell button. One click sells every stack of that item in your bags, one stack at a time; hover it to see how many and for how much. Bank stacks stay where they are. It stops if the vendor closes, and the vendor's Buyback tab has your recent sales. To have the window open by itself at a vendor, tick A vendor in Options.
+With a vendor's window open, each Sell, Vendor and Unused row in the list gets a Sell button. One click sells every stack of that item in your bags, one stack at a time; hover it to see how many and for how much. Sell all, at the bottom, does it for every row with a Sell button, following the list's filters and search, and asks first if that's more than the 12 stacks the Buyback tab keeps. Bank stacks stay where they are. Items the auction house pays more for, after its cut, get no Sell button (a grey AH instead, with both prices on hover) unless you untick that in Options. It stops if the vendor closes, and the vendor's Buyback tab has your recent sales. To have the window open by itself at a vendor, tick A vendor in Options.
 
 ### Vendor or auction house
 
@@ -87,8 +91,8 @@ Prices are kept per realm and faction, and dropped after 30 days.
 - Include the bank, and choose which of your other characters count.
 - The bank alt's name, and what it receives.
 - Who receives your unbound gear.
-- Vendor marks on or off, and where auction house prices come from.
-- Where the window opens by itself.
+- Vendor marks on or off, where auction house prices come from, and whether items the AH pays more for can be vendored.
+- The window's skin, and where it opens by itself.
 
 ### Slash commands
 
@@ -99,6 +103,7 @@ Prices are kept per realm and faction, and dropped after 30 days.
 - `/mats icons` or `/mats borders`: the style of bag mark
 - `/mats vendoron` or `/mats vendoroff`: Vendor marks
 - `/mats ahcheck`: check AH prices, or stop (at the auction house)
+- `/mats skin auto|modern|forever|classic|ellesmere|elvui`: the window's skin
 - `/mats status`: what's been scanned, and how many bag slots were found
 - `/mats debug [recipe name]`: what the game reports for recipes in the open profession
 - `/mats help`: the full list
