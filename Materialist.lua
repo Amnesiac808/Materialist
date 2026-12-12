@@ -20,6 +20,9 @@ local DEFAULTS = {
 	autoOpenMerchant = false,
 	autoOpenMail = true, -- the mailer lives in the window
 	autoOpenBank = true, -- so do the bank's Put / Take buttons
+	-- Leaving any of those closes the window, even one you opened yourself;
+	-- without this it closes only if it opened itself there.
+	closeOnLeave = false,
 	bankAlt = "", -- a character to send materials to; empty for none
 	bankAltSends = { keep = true, safe = false, unused = false },
 	-- A character to send unbound green-or-better weapons and armour to (an
@@ -34,6 +37,8 @@ local DEFAULTS = {
 	ahSource = "auto",
 	-- At a vendor, no Sell button for items the AH pays more for.
 	vendorGuard = true,
+	-- Open clams and other <Right Click to Open> items as they reach your bags.
+	autoOpenContainers = false,
 	-- The window's look: "auto" (follows EllesmereUI's look if installed),
 	-- "forever", "classic" or "ellesmere".
 	skin = "auto",
@@ -202,6 +207,27 @@ local AUTO_OPEN = {
 }
 local AUTO_CLOSE = { AUCTION_HOUSE_CLOSED = true, MERCHANT_CLOSED = true, MAIL_CLOSED = true }
 
+-- Forever doesn't send MAIL_CLOSED when you leave the mailbox (AuctionMaster
+-- notes it, and EllesmereUI says the same of retail), so the game's "done
+-- talking to this NPC" event counts as leaving too. Where both arrive, the
+-- second changes nothing.
+local LEFT = "PLAYER_INTERACTION_MANAGER_FRAME_HIDE"
+local function LeftEvent(kind)
+	local types = Enum and Enum.PlayerInteractionType
+	if not (types and kind) then
+		return nil
+	end
+	if kind == types.MailInfo then
+		return "MAIL_CLOSED"
+	elseif kind == types.Merchant then
+		return "MERCHANT_CLOSED"
+	elseif kind == types.Auctioneer then
+		return "AUCTION_HOUSE_CLOSED"
+	elseif kind == types.Banker or kind == types.CharacterBanker or kind == types.AccountBanker then
+		return "BANKFRAME_CLOSED"
+	end
+end
+
 -- Whether you're at the auction house. AUCTION_HOUSE_SHOW sets ahOpen; the
 -- game's auction house window showing, or the game saying you're talking to
 -- an auctioneer, count too, in case that event was missed.
@@ -238,12 +264,18 @@ local SnapshotBankSoon = Debounced(0.3, function()
 end)
 
 Materialist:RegisterEvent("PLAYER_LOGIN")
-Materialist:SetScript("OnEvent", function(self, event)
+Materialist:SetScript("OnEvent", function(self, event, ...)
+	if event == LEFT then
+		event = LeftEvent(...)
+		if not event then
+			return
+		end
+	end
 	if event == "PLAYER_LOGIN" then
 		Materialist.EnsureDB()
 		-- Registering an event this client doesn't have errors, so each is
 		-- tried on its own.
-		local events = { "BAG_UPDATE_DELAYED", "SKILL_LINES_CHANGED" }
+		local events = { "BAG_UPDATE_DELAYED", "SKILL_LINES_CHANGED", LEFT }
 		for _, set in ipairs({ TRADE_EVENTS, AUTO_OPEN, AUTO_CLOSE, BANK_EVENTS, QUEST_EVENTS }) do
 			for e in pairs(set) do
 				events[#events + 1] = e
@@ -251,6 +283,22 @@ Materialist:SetScript("OnEvent", function(self, event)
 		end
 		for _, e in ipairs(events) do
 			pcall(self.RegisterEvent, self, e)
+		end
+		-- A file added by an update loads only when WoW starts; a /reload
+		-- picks up changed files but not new ones.
+		local missing = {}
+		for _, file in ipairs({ { "Skin.lua", Materialist.Skin }, { "Open.lua", Materialist.Opener } }) do
+			if not file[2] then
+				missing[#missing + 1] = file[1]
+			end
+		end
+		if #missing > 0 then
+			table.sort(missing)
+			print(
+				("|cff33ff99Materialist|r: it was updated while WoW was running, and its new files (%s) load only when WoW starts. Quit WoW and start it again; /reload isn't enough."):format(
+					table.concat(missing, ", ")
+				)
+			)
 		end
 		-- Give the bag addon a moment to finish loading before hooking it.
 		C_Timer.After(2, function()
@@ -270,9 +318,7 @@ Materialist:SetScript("OnEvent", function(self, event)
 		Materialist.bankOpen = true
 		Materialist:SnapshotBank()
 		SnapshotBankSoon()
-		if MaterialistDB.settings.autoOpenBank then
-			Materialist:AutoOpenPanel()
-		end
+		Materialist:AutoOpenPanel(MaterialistDB.settings.autoOpenBank and true or false)
 		Materialist:RefreshListPanel()
 	elseif event == "BANKFRAME_CLOSED" then
 		Materialist.bankOpen = false
@@ -293,9 +339,7 @@ Materialist:SetScript("OnEvent", function(self, event)
 		elseif event == "AUCTION_HOUSE_SHOW" then
 			Materialist.ahOpen = true
 		end
-		if MaterialistDB.settings[AUTO_OPEN[event]] then
-			Materialist:AutoOpenPanel()
-		end
+		Materialist:AutoOpenPanel(MaterialistDB.settings[AUTO_OPEN[event]] and true or false)
 		Materialist:RefreshListPanel()
 	elseif AUTO_CLOSE[event] then
 		if event == "MAIL_CLOSED" then
@@ -329,12 +373,14 @@ local TOGGLES = {
 	tooltipoff = { "tooltipHint", false, "tooltip verdicts off." },
 	vendoron = { "markVendor", true, "items that sell for more at a vendor than on the AH are flagged." },
 	vendoroff = { "markVendor", false, "vendor-versus-AH flags off." },
+	openon = { "autoOpenContainers", true, "clams and other containers open when they reach your bags." },
+	openoff = { "autoOpenContainers", false, "containers stay shut until you open them." },
 	icons = { "borderMarks", false, "bag marks are corner icons." },
 	borders = { "borderMarks", true, "bag marks are coloured borders." },
 }
 
 local HELP = "/materialist (or /mats) opens the window. Also: options, horizon <points>, on, off, icons, borders, maxon, maxoff, "
-	.. "untrainedon, untrainedoff, sodon, sodoff, tooltipon, tooltipoff, vendoron, vendoroff, color r g b [a], keepcolor r g b [a], "
+	.. "untrainedon, untrainedoff, sodon, sodoff, tooltipon, tooltipoff, vendoron, vendoroff, openon, openoff, opencheck, color r g b [a], keepcolor r g b [a], "
 	.. "ahcheck (check AH prices, or stop), skin auto|modern|forever|classic|ellesmere|elvui, refresh, status, debug [recipe name]"
 
 SLASH_MATERIALIST1 = "/materialist"
@@ -352,6 +398,12 @@ SlashCmdList["MATERIALIST"] = function(msg)
 		Say(toggle[3])
 	elseif cmd == "" or cmd == "show" or cmd == "list" then
 		Materialist:ToggleListPanel("items")
+	elseif cmd == "opencheck" then
+		if Materialist.OpenCheck then
+			Materialist.OpenCheck()
+		else
+			Say("opening containers needs a file WoW hasn't loaded yet (Open.lua). Quit WoW and start it again; /reload isn't enough.")
+		end
 	elseif cmd == "options" or cmd == "config" then
 		Materialist:ToggleListPanel("options")
 	elseif cmd == "horizon" then

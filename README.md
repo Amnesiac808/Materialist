@@ -199,6 +199,28 @@ Buyback tab only keeps your last 12.
 - The window doesn't open by itself at a vendor unless you tick *A vendor*
   in Options; `/mats` opens it.
 
+## Opening containers
+
+Tick *Open clams and other containers when they reach my bags* in Options
+(under *Containers*), or type `/mats openon`, and anything that says
+*<Right Click to Open>* opens by itself: Big-mouth Clams and other clams,
+pouches, satchels, and a lockbox once it's been picked. It's off by
+default.
+
+- **One at a time**, and only while you're free: never in combat, while
+  casting (using an item would cancel the cast), aiming a spell or looting.
+- **Not at a vendor, mailbox, bank, auction house or trade window**, where
+  using an item would sell it or hand it over. It carries on once you've
+  left.
+- **Bags full?** If what's inside doesn't fit, the container keeps it and
+  you're told once. It's opened again when you have more room.
+- **Left shut:** gift-wrapped items, locked lockboxes, and anything that
+  doesn't open when tried twice (until you log in again).
+- **EllesmereUI** has the same option, *Auto Open Containers*. While that's
+  on, EllesmereUI does the opening and Materialist leaves it alone.
+- **Nothing opening?** `/mats opencheck` says whether it's on, what it's
+  waiting for, and what in your bags it would open.
+
 ## Vendor or auction house
 
 At the auction house the window has a **Check AH prices** button. It
@@ -283,11 +305,14 @@ items come first.
 - **Auction house**: Vendor marks on or off, where auction house prices
   come from, and whether items the AH pays more for can be sold at a vendor
   (not by default).
+- **Containers**: open clams and other containers as they reach your bags
+  (off by default; see *Opening containers*).
 - **Window skin**: Modern, WoW Forever, Classic, EllesmereUI, ElvUI or
   Automatic (see *Skins*).
 - Open the window automatically at the auction house, the mailbox and the
   bank (all on by default), or a vendor. It closes again when you leave,
-  unless you'd opened it yourself.
+  unless you'd opened it yourself; tick **Close it when I leave** to close
+  it then too.
 - **Untrained recipe categories**: one checkbox per category of recipes you
   haven't learned yet. Untick one, such as Camping if you'll never build
   those, and Materialist stops keeping materials for it.
@@ -366,6 +391,10 @@ depends on the bag addon.
 - `/materialist tooltipon` / `tooltipoff`: tooltip verdicts
 - `/materialist vendoron` / `vendoroff`: Vendor marks
 - `/materialist ahcheck`: check AH prices, or stop (at the auction house)
+- `/materialist openon` / `openoff`: open clams and other containers by
+  themselves
+- `/materialist opencheck`: whether containers are opening, what it's
+  waiting for, and what in your bags it would open
 - `/materialist skin auto|modern|forever|classic|ellesmere|elvui`: the
   window's skin
 - `/materialist untrainedon` / `untrainedoff`: count untrained recipes

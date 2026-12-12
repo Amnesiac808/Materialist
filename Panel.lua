@@ -1453,6 +1453,16 @@ local function BuildOptionsView()
 		"Newest available uses whichever price is most recent: Materialist's own check, or AuctionMaster or Auctionator if you have them. At the auction house the Items view has a Check AH prices button that searches each item you could sell, about one a second. Searches you make there yourself count too."
 	)
 
+	Header("Containers")
+	Toggle(
+		"autoOpenContainers",
+		"Open clams and other containers when they reach my bags",
+		"Anything that says <Right Click to Open>: clams, pouches, satchels, a lockbox once it's picked. Gift-wrapped items stay shut."
+	)
+	Note(
+		"One at a time, and only while you're free: not in combat, while casting or looting, or at a vendor, mailbox, bank, auction house or trade window, where using an item would sell it or hand it over instead. It carries on once you're done. If EllesmereUI's Auto Open Containers is on, EllesmereUI does the opening instead."
+	)
+
 	Header("Window skin")
 	local skinLabel = Text(content, "GameFontHighlightSmall")
 	skinLabel:SetPoint("TOPLEFT", 26, y - 4)
@@ -1477,6 +1487,11 @@ local function BuildOptionsView()
 	Toggle("autoOpenMerchant", "A vendor")
 	Toggle("autoOpenMail", "A mailbox")
 	Toggle("autoOpenBank", "The bank")
+	Toggle(
+		"closeOnLeave",
+		"Close it when I leave, even if I opened it myself",
+		"Walking away from the auction house, a vendor, a mailbox or the bank closes this window. Without this, it closes only if it opened itself there."
+	)
 
 	local clear = MakeButton(content, "Clear my item overrides", 220)
 	clear:SetPoint("TOPLEFT", 4, y - 4)
@@ -1604,9 +1619,17 @@ function Materialist:ToggleListPanel(view)
 	end
 end
 
--- Opened by visiting the AH / a vendor / a mailbox: closes again when you
--- leave, unless you'd already opened it yourself.
-function Materialist:AutoOpenPanel()
+-- Visiting the AH, a vendor, a mailbox or the bank opens the window (open is
+-- false when that place's option is off). Leaving closes it again if it
+-- opened itself, or however it was opened with closeOnLeave on. A leave with
+-- no visit before it (a second close event, say) closes nothing.
+local visiting = false
+
+function Materialist:AutoOpenPanel(open)
+	visiting = true
+	if open == false then
+		return
+	end
 	BuildPanel()
 	if panel:IsShown() then
 		return
@@ -1616,7 +1639,9 @@ function Materialist:AutoOpenPanel()
 end
 
 function Materialist:AutoClosePanel()
-	if panel and panel:IsShown() and autoOpened then
+	local wasVisiting = visiting
+	visiting = false
+	if panel and panel:IsShown() and (autoOpened or (wasVisiting and S().closeOnLeave)) then
 		panel:Hide()
 	end
 end

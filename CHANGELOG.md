@@ -1,3 +1,10 @@
+## 1.11.0
+
+- Materialist can open clams and other containers for you as they reach your bags: anything that says <Right Click to Open>, such as a Big-mouth Clam, a pouch or a picked lockbox. Tick it in Options under Containers, or type /mats openon; it's off by default. It opens one at a time and waits while you're in combat, casting, looting, or at a vendor, mailbox, bank, auction house or trade window, where using an item would sell it or hand it over. If what's inside doesn't fit in your bags, it tells you and tries again when there's room. Gift-wrapped items stay shut, and while EllesmereUI's Auto Open Containers is on, Materialist leaves the opening to that. /mats opencheck says what it's waiting for and what it would open.
+- A new option, Close it when I leave, in Options under the places the window opens by itself: walking away from the auction house, a vendor, a mailbox or the bank closes the window even if you opened it yourself. It's off by default.
+- Fixed the window staying open after you leave the mailbox, as WoW Forever doesn't say when the mailbox closes. Materialist also went on thinking the mailbox was open, which could stop the bank's Put and Take buttons until you reloaded.
+- If Materialist is updated while WoW is running, it now says at login when its new files haven't loaded, as WoW only loads new files when it starts.
+
 ## 1.10.0
 
 - Window skins, in Options under Window skin or with /mats skin. Materialist draws three of its own: Modern (flat and dark, with thin borders and a green accent), WoW Forever (the game's own look, as before) and Classic (the vanilla dialog box, with the title on a banner and each list in a bordered box). With EllesmereUI or ElvUI installed, the window can wear that addon's skin instead, in your theme. EllesmereUI's skin comes from its Blizzard Skins+ module; with that module off, you get Modern in EllesmereUI's accent colour and font. Automatic, the default, matches your UI: EllesmereUI's own look (its Classic WoW UI, Blizzard or WoW Forever style, or its own), or ElvUI's, or WoW Forever without either. A new skin goes on after a reload; Options has a button for it.
