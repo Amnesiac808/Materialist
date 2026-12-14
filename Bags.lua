@@ -58,8 +58,22 @@ local function NewMarker(button)
 	return m
 end
 
+-- A bag slot is about 37 pixels; bag addons that enlarge them stay well under
+-- MAX_SLOT. Anything bigger that answers GetBagID and GetID is a whole bag
+-- window, not a slot: one drew a mark the size of half the window.
+local MAX_SLOT = 80
+local MAX_BADGE = 22
+
+local function SlotSized(button)
+	local w, h = button:GetWidth() or 0, button:GetHeight() or 0
+	return w <= MAX_SLOT and h <= MAX_SLOT
+end
+
 local function PaintMarker(button, itemID, link)
 	local status, entry
+	if itemID and not SlotSized(button) then
+		itemID = nil
+	end
 	if itemID and MaterialistDB.settings.enabled and not Materialist.IsHidden(itemID) then
 		status, entry = Materialist.GetItemStatus(itemID)
 		if Materialist.VendorVerdict(itemID, link, status) then
@@ -94,7 +108,7 @@ local function PaintMarker(button, itemID, link)
 		end
 	else
 		local width = button:GetWidth() or 0
-		local size = width > 0 and math.max(12, math.floor(width * 0.4 + 0.5)) or 14
+		local size = width > 0 and math.min(MAX_BADGE, math.max(12, math.floor(width * 0.4 + 0.5))) or 14
 		m.badgeBg:SetSize(size + 2, size + 2)
 		m.badge:SetSize(size, size)
 		m.badge:SetTexture(icon.path)
@@ -183,6 +197,11 @@ end
 
 local function Consider(f)
 	if known[f] or (f.IsForbidden and f:IsForbidden()) then
+		return
+	end
+	-- Slots are buttons (an ItemButton is one); the game's bag windows also
+	-- answer GetBagID and GetID, but they're plain frames.
+	if not (f.IsObjectType and f:IsObjectType("Button")) then
 		return
 	end
 	if type(f.GetBagID) == "function" and type(f.GetID) == "function" and IconOf(f) then

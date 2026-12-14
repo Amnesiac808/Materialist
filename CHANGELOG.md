@@ -1,3 +1,7 @@
+## 1.11.1
+
+- Fixed a corner mark sometimes drawn far too big, covering the top of a bag window, with the game's own bags. Materialist mistook the bag window for an item slot and sized the mark to match. Only item buttons get marks now, and a mark never grows past 22 pixels.
+
 ## 1.11.0
 
 - Materialist can open clams and other containers for you as they reach your bags: anything that says <Right Click to Open>, such as a Big-mouth Clam, a pouch or a picked lockbox. Tick it in Options under Containers, or type /mats openon; it's off by default. It opens one at a time and waits while you're in combat, casting, looting, or at a vendor, mailbox, bank, auction house or trade window, where using an item would sell it or hand it over. If what's inside doesn't fit in your bags, it tells you and tries again when there's room. Gift-wrapped items stay shut, and while EllesmereUI's Auto Open Containers is on, Materialist leaves the opening to that. /mats opencheck says what it's waiting for and what it would open.
