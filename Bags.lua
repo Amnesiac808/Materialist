@@ -12,10 +12,176 @@
 local markers = setmetatable({}, { __mode = "k" }) -- button -> marker
 local known = setmetatable({}, { __mode = "k" }) -- button -> its icon texture
 local repaintAfterCombat = false
+local Place, RepaintSoon -- below
 
 local function ColorFor(status)
 	local s = MaterialistDB.settings
 	return (status == "keep" or status == "alt") and s.keepColor or s.color
+end
+
+----------------------------------------------------------------------------
+-- The corner icon: a dark disc in the game's thin gold ring, the picture
+-- inside. AuctionMaster (12.1 and later) marks bag items the same way, in the
+-- same corner and at the same size, so the two read as one set. Either one
+-- alone takes the corner. With both, Materialist's sits just left of
+-- AuctionMaster's, and where both say the item can go, only AuctionMaster's
+-- shows, since it also says where to.
+----------------------------------------------------------------------------
+local RING = "Interface\\Common\\RingBorder"
+local ROUND = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+local WHITE = "Interface\\Buttons\\WHITE8X8"
+local VENDOR = "Interface\\GossipFrame\\VendorGossipIcon"
+local DISC = 0.72 -- of the ring's width: hides its dark inner edge, leaving the gold
+local CROP = 0.08 -- off the edge of a spell or item icon, which fills the disc
+local BASE_SIZE, BASE_SLOT = 20, 37 -- the icon on a standard bag slot
+local MAX_SHARED = 28 -- the largest size AuctionMaster offers
+
+-- Each texture rounded to whole pixels on its own would sit off-centre.
+local function Unsnapped(t)
+	if t.SetSnapToPixelGrid then
+		t:SetSnapToPixelGrid(false)
+		t:SetTexelSnappingBias(0)
+	end
+	return t
+end
+
+local function NewBadge(parent)
+	local b = CreateFrame("Frame", nil, parent)
+	b.ring = Unsnapped(b:CreateTexture(nil, "BACKGROUND"))
+	b.ring:SetAllPoints()
+	b.ring:SetTexture(RING)
+	b.disc = Unsnapped(b:CreateTexture(nil, "BORDER"))
+	b.disc:SetPoint("CENTER")
+	b.disc:SetTexture(WHITE)
+	b.disc:SetVertexColor(0.05, 0.05, 0.05)
+	b.picture = Unsnapped(b:CreateTexture(nil, "ARTWORK"))
+	-- the picture again, added as light: a dark one is brightened this way
+	b.glow = Unsnapped(b:CreateTexture(nil, "ARTWORK", nil, 1))
+	b.glow:SetAllPoints(b.picture)
+	b.glow:SetBlendMode("ADD")
+	local mask = b.CreateMaskTexture and b:CreateMaskTexture()
+	if mask then
+		mask:SetAllPoints(b.disc)
+		mask:SetTexture(ROUND, "CLAMPTOBLACKANDWHITE", "CLAMPTOBLACKANDWHITE")
+		b.disc:AddMaskTexture(mask)
+		b.picture:AddMaskTexture(mask)
+		b.glow:AddMaskTexture(mask)
+	end
+	return b
+end
+
+-- How big a picture sits in the disc: icons fill it, the rest are pictures
+-- with a margin of their own. The vendor bag sits low in its file and is dark.
+local function DrawBadge(b, icon, size)
+	local share, crop, up, glow = 0.66, 0, 0, nil
+	if icon.crop then
+		share, crop = DISC, CROP
+	elseif icon.path == VENDOR then
+		share, up, glow = 0.68, 0.04, 0.5
+	end
+	b:SetSize(size, size)
+	b.disc:SetSize(size * DISC, size * DISC)
+	for _, t in ipairs({ b.picture, b.glow }) do
+		t:SetTexture(icon.path)
+		t:SetTexCoord(crop, 1 - crop, crop, 1 - crop)
+	end
+	b.picture:SetSize(size * share, size * share)
+	b.picture:ClearAllPoints()
+	b.picture:SetPoint("CENTER", 0, size * up)
+	b.glow:SetAlpha(glow or 0)
+	b.glow:SetShown(glow ~= nil)
+end
+
+-- AuctionMaster's icon on a button is a frame of its own there, with a disc,
+-- a picture and a warning sign beside it. It's only read, never changed; when
+-- it shows, hides or changes picture, Materialist's icon moves to match.
+local amIcons = setmetatable({}, { __mode = "k" }) -- button -> AuctionMaster's icon
+local amSize -- the size AuctionMaster draws at, once one of its icons was seen
+
+local function AuctionMasterIcon(button, m)
+	local found = amIcons[button]
+	if found or not _G.AuctionMaster or type(button.GetChildren) ~= "function" then
+		return found
+	end
+	for _, child in ipairs({ button:GetChildren() }) do
+		if
+			child ~= m.frame
+			and type(child.disc) == "table"
+			and type(child.picture) == "table"
+			and type(child.warning) == "table"
+		then
+			amIcons[button] = child
+			local function Follow()
+				Place(button)
+			end
+			child:HookScript("OnShow", Follow)
+			child:HookScript("OnHide", Follow)
+			hooksecurefunc(child.picture, "SetTexture", Follow)
+			return child
+		end
+	end
+end
+
+-- Whether a texture shows the picture at path: the game hands back a file ID
+-- for a path, so the path is set on a spare texture of ours to compare.
+local probe
+local function Shows(texture, path)
+	probe = probe or CreateFrame("Frame"):CreateTexture()
+	probe:SetTexture(path)
+	local want = probe:GetTexture()
+	return want ~= nil and texture:GetTexture() == want
+end
+
+-- Materialist's verdicts that say the item can go: AuctionMaster's icon says
+-- that too (auction it, sell it to a vendor, disenchant it), and how.
+local CAN_GO = { safe = true, unused = true, questdone = true }
+
+local function SaysTheSame(status, am)
+	return CAN_GO[status] or (status == "vendor" and Shows(am.picture, VENDOR))
+end
+
+local MAX_BADGE = 22
+
+local function BadgeSize(button)
+	if amSize then
+		return amSize
+	end
+	local width = button:GetWidth() or 0
+	if width <= 0 then
+		return BASE_SIZE
+	end
+	return math.min(MAX_BADGE, math.max(12, math.floor(width * BASE_SIZE / BASE_SLOT + 0.5)))
+end
+
+-- Puts a button's corner icon where it belongs, given AuctionMaster's.
+function Place(button)
+	local m = markers[button]
+	if not (m and m.icon) then
+		return
+	end
+	local am = AuctionMasterIcon(button, m)
+	local amShown = am and am:IsShown()
+	if amShown then
+		local w = math.floor((am:GetWidth() or 0) + 0.5)
+		if w >= 12 and w <= MAX_SHARED and w ~= amSize then
+			amSize = w
+			RepaintSoon() -- the icons on items AuctionMaster leaves alone too
+		end
+	end
+	local b = m.badge
+	if amShown and SaysTheSame(m.status, am) then
+		b:Hide()
+		return
+	end
+	DrawBadge(b, m.icon, BadgeSize(button))
+	b:ClearAllPoints()
+	if amShown then
+		local warning = am.warning:IsShown() and am.warning or am
+		b:SetPoint("RIGHT", warning, "LEFT", 2, 0)
+	else
+		b:SetPoint("TOPRIGHT", button, "TOPRIGHT", 1, 1)
+	end
+	b:Show()
 end
 
 -- Drawn on a frame of our own above the button, so the bag addon's own badges
@@ -28,11 +194,7 @@ local function NewMarker(button)
 
 	-- Corner icon, top-right: on materials that corner is free, since bag
 	-- addons put equipment-set icons there and those are gear-only.
-	m.badgeBg = frame:CreateTexture(nil, "OVERLAY", nil, 5)
-	m.badgeBg:SetPoint("TOPRIGHT", -1, -1)
-	m.badgeBg:SetColorTexture(0, 0, 0, 0.6)
-	m.badge = frame:CreateTexture(nil, "OVERLAY", nil, 6)
-	m.badge:SetPoint("CENTER", m.badgeBg, "CENTER")
+	m.badge = NewBadge(frame)
 
 	-- Border style (optional): a 2px coloured border plus a faint fill.
 	m.fill = frame:CreateTexture(nil, "OVERLAY", nil, 4)
@@ -62,7 +224,6 @@ end
 -- MAX_SLOT. Anything bigger that answers GetBagID and GetID is a whole bag
 -- window, not a slot: one drew a mark the size of half the window.
 local MAX_SLOT = 80
-local MAX_BADGE = 22
 
 local function SlotSized(button)
 	local w, h = button:GetWidth() or 0, button:GetHeight() or 0
@@ -88,6 +249,7 @@ local function PaintMarker(button, itemID, link)
 	local m = markers[button]
 	if not icon then
 		if m then
+			m.icon, m.status = nil, nil
 			m.frame:Hide()
 		end
 		return
@@ -106,20 +268,12 @@ local function PaintMarker(button, itemID, link)
 		for _, edge in ipairs(m.edges) do
 			edge:SetColorTexture(c[1], c[2], c[3], 1)
 		end
+		m.icon, m.status = nil, nil
+		m.badge:Hide()
 	else
-		local width = button:GetWidth() or 0
-		local size = width > 0 and math.min(MAX_BADGE, math.max(12, math.floor(width * 0.4 + 0.5))) or 14
-		m.badgeBg:SetSize(size + 2, size + 2)
-		m.badge:SetSize(size, size)
-		m.badge:SetTexture(icon.path)
-		if icon.crop then
-			m.badge:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-		else
-			m.badge:SetTexCoord(0, 1, 0, 1)
-		end
+		m.icon, m.status = icon, status
+		Place(button)
 	end
-	m.badge:SetShown(not border)
-	m.badgeBg:SetShown(not border)
 	m.fill:SetShown(border)
 	for _, edge in ipairs(m.edges) do
 		edge:SetShown(border)
@@ -280,7 +434,18 @@ end
 -- A bag addon may set a slot's icon before it points the button at the new
 -- slot; one repaint just after a bag change catches that ordering.
 local repaintQueued = false
-local function RepaintSoon()
+
+-- AuctionMaster draws its icons a moment after the bags change, sometimes on
+-- buttons it hadn't used before: look for those once it has.
+local function FollowAuctionMaster()
+	for button, m in pairs(markers) do
+		if m.icon and not amIcons[button] then
+			Place(button)
+		end
+	end
+end
+
+function RepaintSoon()
 	if repaintQueued then
 		return
 	end
@@ -288,6 +453,9 @@ local function RepaintSoon()
 	C_Timer.After(0.1, function()
 		repaintQueued = false
 		RepaintAll()
+		if _G.AuctionMaster then
+			C_Timer.After(0.5, FollowAuctionMaster)
+		end
 	end)
 end
 

@@ -349,7 +349,7 @@ button until then.
 
 ## Bag marking
 
-Items get a small icon in the top-right corner of their bag slot: a **gold
+Items get a small round icon in the top-right corner of their bag slot: a **gold
 coin** for Sell and Unused, a **vendor bag** for Vendor, a **pocket watch**
 for Keep, a **letter** for Mail, and the **icon of the profession that needs
 it** for Needed (so Bolt of Silk shows Tailoring's icon, Soul Dust shows
@@ -361,6 +361,14 @@ Icons rather than colours, because item quality already owns slot border
 colours (grey junk, white, green, blue, purple, orange) and gold is used for
 quest items and new-item glows. The top-right corner is free on materials:
 bag addons only put equipment-set icons there, and those are gear-only.
+
+AuctionMaster (12.1 and later) marks bag items too, with what to do with them
+(auction, vendor, disenchant), in the same corner. Materialist's icons match
+its look and size, so the two read as one set. With both on, Materialist's
+icon sits just left of AuctionMaster's. Where both say an item can go (Sell,
+Unused, the item of a finished quest, or Vendor where AuctionMaster also says
+vendor), only AuctionMaster's shows, as it also says where to sell it. With
+either addon alone, its icon takes the corner.
 
 If you'd rather have borders, tick *Use coloured borders* in Options (or
 `/materialist borders`). They default to pink (Sell) and teal (Keep and

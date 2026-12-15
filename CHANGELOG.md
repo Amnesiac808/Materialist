@@ -1,3 +1,7 @@
+## 1.12.0
+
+- Bag marks are now small round icons in a thin gold ring, matching the bag icons AuctionMaster added in its 12.1 version, at the same size and in the same corner. With both addons on, Materialist's icon sits just left of AuctionMaster's instead of on top of it. When both say an item can go (Sell, Unused, the item of a finished quest, or Vendor where AuctionMaster also says vendor), only AuctionMaster's icon shows, as it also says where to sell it. With either addon alone, its icon takes the corner.
+
 ## 1.11.1
 
 - Fixed a corner mark sometimes drawn far too big, covering the top of a bag window, with the game's own bags. Materialist mistook the bag window for an item slot and sized the mark to match. Only item buttons get marks now, and a mark never grows past 22 pixels.

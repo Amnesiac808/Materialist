@@ -29,7 +29,9 @@ Materials you turn into something else first are followed through. Making Bolt o
 
 ### Bag marks
 
-Each item gets a small icon in the top-right corner of its bag slot: a gold coin for Sell and Unused, a small vendor bag for Vendor, a pocket watch for Keep, a letter for Mail, and the profession's icon for Needed. Coloured borders are available instead in Options.
+Each item gets a small round icon in the top-right corner of its bag slot: a gold coin for Sell and Unused, a small vendor bag for Vendor, a pocket watch for Keep, a letter for Mail, and the profession's icon for Needed. Coloured borders are available instead in Options.
+
+AuctionMaster (12.1 and later) marks bag items in the same corner and the same style. With both on, Materialist's icon sits beside AuctionMaster's, and where both say an item can go, only AuctionMaster's shows.
 
 Marks work with most bag addons, since nearly all of them build their slots from the game's own item buttons. Views of another character's bags or an offline bank get no marks rather than wrong ones. The tooltip and the window don't depend on the bag addon at all.
 
