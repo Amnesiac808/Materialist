@@ -433,7 +433,10 @@ function classic.Window(panel, title)
 	end
 end
 
-function classic.ScrollFrame(scroll)
+function classic.ScrollFrame(scroll, bare)
+	if bare then
+		return
+	end
 	local box = ListBox(scroll)
 	if box.SetBackdrop then
 		box:SetBackdrop(BOX)
@@ -645,11 +648,31 @@ function modern.Icon(texture)
 	texture:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 end
 
-function modern.ScrollFrame(scroll)
-	Flat(ListBox(scroll), M.list, M.listEdge)
+function modern.ScrollFrame(scroll, bare)
+	if not bare then
+		Flat(ListBox(scroll), M.list, M.listEdge)
+	end
 	local bar = ScrollBarOf(scroll)
 	if bar and not bar.Track then
 		FlatSlider(bar, 1, 1, 1, 0.25)
+	end
+	-- Bare: the thin bar sits just right of the scrolling area, in the
+	-- window's margin or a card's padding (see Skin.BarRoom). It's made
+	-- narrow, and its hidden arrow buttons stop taking clicks, so nothing of
+	-- it reaches past the window's edge or under the resize corner.
+	if bar and bare then
+		bar:SetWidth(8)
+		bar:ClearAllPoints()
+		bar:SetPoint("TOPLEFT", scroll, "TOPRIGHT", 2, -4)
+		bar:SetPoint("BOTTOMLEFT", scroll, "BOTTOMRIGHT", 2, 4)
+		for _, key in ipairs({ "ScrollUpButton", "ScrollDownButton" }) do
+			local arrow = bar[key]
+			if arrow then
+				arrow:SetAlpha(0)
+				arrow:EnableMouse(false)
+				arrow:SetSize(1, 1)
+			end
+		end
 	end
 end
 
@@ -730,8 +753,10 @@ function ellesmere.Icon(texture)
 	EUICall("SquareIcon", texture)
 end
 
-function ellesmere.ScrollFrame(scroll)
-	EUICall("Panel", ListBox(scroll), { inset = true })
+function ellesmere.ScrollFrame(scroll, bare)
+	if not bare then
+		EUICall("Panel", ListBox(scroll), { inset = true })
+	end
 	local bar = ScrollBarOf(scroll)
 	if not bar then
 		return
@@ -785,9 +810,9 @@ function elvui.Icon(texture)
 	ElvCall("HandleIcon", texture)
 end
 
-function elvui.ScrollFrame(scroll)
-	local box = ListBox(scroll)
-	if box.SetTemplate then
+function elvui.ScrollFrame(scroll, bare)
+	local box = not bare and ListBox(scroll)
+	if box and box.SetTemplate then
 		Guard(box.SetTemplate, box, "Transparent")
 	end
 	local bar = ScrollBarOf(scroll)
@@ -863,6 +888,52 @@ function Skin.Icon(texture)
 end
 
 -- A box round a scrolling list and its scroll bar, and the bar itself.
-function Skin.ScrollFrame(scroll)
-	Paint("ScrollFrame", scroll)
+-- bare: just the bar, for a page whose parts draw their own boxes.
+function Skin.ScrollFrame(scroll, bare)
+	Paint("ScrollFrame", scroll, bare)
+end
+
+----------------------------------------------------------------------------
+-- Cards: each part of the Options page sits on one, a soft panel with a thin
+-- edge, its title at the top above a dividing line. Drawn on the page itself,
+-- so the page's controls stay on top.
+----------------------------------------------------------------------------
+local CARDS = {
+	-- a step lighter than the window, like a raised panel
+	modern = { fill = { 0.115, 0.115, 0.13, 0.95 }, edge = { 0.21, 0.21, 0.235, 1 } },
+}
+-- On the game's own window art, a dark wash with a faint light edge.
+local CARD = { fill = { 0, 0, 0, 0.3 }, edge = { 1, 1, 1, 0.12 } }
+
+local function CardLook()
+	return CARDS[Skin.active] or CARD
+end
+
+-- How much room a bare scrolling area needs on its right for its scroll
+-- bar. Modern's thin bar fits in the margin beside it.
+function Skin.BarRoom()
+	return Skin.active == "modern" and 0 or 24
+end
+
+-- Returns the card's background: anchor it to place the card.
+function Skin.Card(parent)
+	local look = CardLook()
+	return Flat(parent, look.fill, look.edge, function() end)
+end
+
+-- The line under a card's title.
+function Skin.Divider(parent)
+	local look = CardLook()
+	local line = Fill(parent, "BORDER", 6, look.edge)
+	line:SetHeight(Pixel(parent))
+	return line
+end
+
+-- A card's title: Materialist's green (or EllesmereUI's accent) on Modern,
+-- the game's gold otherwise.
+function Skin.Heading(fontString)
+	if Skin.active == "modern" then
+		local a = Accent()
+		fontString:SetTextColor(a[1], a[2], a[3])
+	end
 end

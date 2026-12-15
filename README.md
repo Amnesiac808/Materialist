@@ -3,8 +3,8 @@
 A WoW Forever addon that tells you which crafting materials in your bags
 and bank you can sell, which to keep for recipes you haven't trained yet,
 which you still need for skill-ups, and which to mail to another of your
-characters. At the bank it moves them in or out for you, a whole verdict at
-a time. It also flags any item that sells for more at a vendor than on the
+characters. At the bank it moves them in or out for you, a whole group at
+a time. It also points out any item a vendor pays more for than the
 auction house.
 
 ## Installing
@@ -25,7 +25,8 @@ It doesn't need any other addon.
 
 1. `/reload` (or restart) with Materialist enabled.
 2. Type `/materialist` (or `/mats`), or click Materialist in the minimap's addon
-   menu. The window lists your crafting professions at the top.
+   menu. The first time, it opens on the **Professions** tab, which lists
+   your crafting professions.
 3. Click **Scan** next to each profession. That opens the profession window,
    and Materialist reads every recipe in it, learned or not. Opening a
    profession from your spellbook works just as well. After that it
@@ -50,8 +51,8 @@ that's also what lets your characters see each other's needs (see below).
 
 Hover any item (in your bags, bank or the window) and the tooltip shows the
 verdict and the reason: which recipes, the skill each goes grey at, or which
-of your characters wants it. For example: *Keep — Tailoring: Admiral's Hat
-(Tailoring / Hoods, grey at 245)*.
+of your characters wants it. For example, a Keep item might list
+*Tailoring: Admiral's Hat (Tailoring / Hoods, grey at 245)*.
 
 A verdict is only about skill-ups, not whether you still want to craft the
 item for its own sake. That call is still yours.
@@ -60,8 +61,8 @@ item for its own sake. That call is still yours.
 
 Materialist follows ingredients that you turn into something else first. Bolt
 of Mageweave gives no skill-up to make, but Tuxedo Pants, which uses the
-bolts, does. So Mageweave Cloth reads *Needed — Tailoring: Bolt of
-Mageweave, for Tuxedo Pants* rather than Sell. If you'd still have to learn
+bolts, does. So Mageweave Cloth shows as Needed, for *Tailoring: Bolt of
+Mageweave, for Tuxedo Pants*, rather than Sell. If you'd still have to learn
 the recipe that makes the in-between item, its ingredients are Kept rather
 than Needed. This works through several steps.
 
@@ -122,11 +123,12 @@ in the full name and attaches those items, up to the 12 a mail can hold.
 
 - **Items marked Mail** go to the character that wants them, preferring one
   that needs an item over one that only keeps it.
-- **A bank alt** (optional, in Options under *Mailing*): type its full name,
+- **A bank alt** (optional, in Options under *Your bank and other
+  characters*): type its full name,
   first name and surname, and it receives your Keep items. Just the first
   name works too if Materialist has seen that character. You can also send it Sell and Unused items.
   It doesn't need Materialist or any professions.
-- **Unbound gear** (optional, in Options under *Mailing*): name a character,
+- **Unbound gear** (optional, in the same part of Options): name a character,
   such as your enchanter, and it receives your weapons and armour that are
   green or better and not soulbound, the Bind on Equip gear you'd disenchant.
   The gear gets its own button, such as *BoE to Brindle (4)*, apart from the
@@ -192,10 +194,10 @@ Buyback tab only keeps your last 12.
 - **Worth more on the auction house?** An item whose AH price, after the
   AH's 5% cut, beats what the vendor pays gets no Sell button: a grey **AH**
   sits there instead (hover it for both prices), and Sell all leaves it.
-  Untick *Don't vendor what the AH pays more for* in Options to sell those
+  Untick *Don't sell what the auction house pays more for* in Options to sell those
   anyway. An item with no AH price yet can still be sold, so check AH prices
   first (see *Vendor or auction house*).
-- **Changed your mind?** The vendor's Buyback tab has your recent sales.
+- **Changed your mind?** Buy it back from the vendor's Buyback tab.
 - The window doesn't open by itself at a vendor unless you tick *A vendor*
   in Options; `/mats` opens it.
 
@@ -248,7 +250,7 @@ for example: *Vendor 25c. AH 22c, 20c after its 5% cut (Materialist, 2 h
 ago)*.
 
 **Other addons' prices.** With AuctionMaster or Auctionator installed,
-Materialist can use their prices too. *AH prices from* in Options picks:
+Materialist can use their prices too. *Auction prices from* in Options picks:
 
 - **Newest available** (default): whichever price is most recent. A price
   whose age isn't known is only used when there's no other.
@@ -260,7 +262,13 @@ saved variables, and dropped after 30 days.
 
 ## The window
 
-**Items** lists every material in your bags (and bank) that has a verdict,
+The window has three tabs: **Items**, **Professions** and **Options**.
+
+**Professions** lists your crafting professions with their skill, whether
+each is scanned, and a Scan or Open button. While one still needs a scan,
+the tab shows how many, such as *Professions (1)*.
+
+**Items** lists every material in your bags (and bank) that Materialist has marked,
 and anything marked Vendor, with stacks added together. Vendor and Sell
 items come first.
 
@@ -268,59 +276,65 @@ items come first.
   house sell slot, a mailbox, a vendor, or anywhere else. Clicking again
   while holding it puts it back.
 - **Shift-click** a row to link the item in chat.
-- **Right-click** a row to override Materialist for that item: *Always Sell*,
-  *Always Keep* or *Hide from this list*. Overridden items show a `*`.
-- Filter by verdict with the checkboxes (Quest covers both Done and
-  Quest?, and Sell covers Vendor), or search by name. Hidden items come back, dimmed, if you tick
-  *Show hidden items in the list* in Options.
+- **Right-click** a row to decide for yourself: *Always Sell*, *Always
+  Keep* or *Hide it from this list*. Items you've set show a `*`, and *Let
+  Materialist decide again* undoes it.
+- Filter the list with the tick boxes (Quest covers both Done and
+  Quest?, and Sell covers Vendor), or search by name. Each checkbox says
+  how many items it has. Tick *Hidden* to see the items you've hidden,
+  dimmed, and right-click one to bring it back.
 - **Bank:** items in your bank are shown as "+30 in bank" next to the name.
   Materialist remembers your bank from your last visit, so it's listed even
   when you're elsewhere (the count line says when it was last seen). While
   the bank is open you can pick bank items up from the list too.
-- The footer adds up what the Sell, Vendor and Unused items would fetch at a
-  vendor.
+- *Vendor value* at the bottom adds up what a vendor would pay for your
+  Sell, Vendor and Unused items.
 - At the auction house, **Check AH prices** looks up what you could sell
   (see *Vendor or auction house*).
 
-**Options** holds every setting:
+The window can be moved by its title bar and made taller or wider by
+dragging its bottom-right corner; Options has a size setting too. To open
+it with a key, set one under Key Bindings > AddOns > Materialist (one opens
+the window, one opens Options).
 
-- Mark items in your bags (a coin for Sell, a pocket watch for Keep, a
-  letter for Mail, the profession's icon for Needed), and show verdicts in
-  tooltips. Coloured borders are available instead.
-- Mark quest items you're done with (red X / yellow ?).
-- Keep materials for recipes you haven't trained, or not; the keep horizon;
-  and whether Season of Discovery recipes count (off by default; see Known
-  limits).
-- Ignore potions, gear and other non-materials (on by default). Some of WoW
-  Forever's own recipes use potions as ingredients, and you probably want
-  those for drinking. Raw fish and meat still count as cooking materials.
-- Flag trade goods none of your professions use.
-- Ignore a profession once it's maxed, and what skill counts as maxed
-  (default 300). A tier cap like 75/75 doesn't count; that profession just
-  shows "train next rank".
-- Include your bank in the list, and check your other characters.
-  (Notes there explain the bank's Put / Take buttons.)
-- **Mailing**: your bank alt's name, which verdicts it receives, and who
-  receives your unbound gear.
-- **Auction house**: Vendor marks on or off, where auction house prices
-  come from, and whether items the AH pays more for can be sold at a vendor
-  (not by default).
-- **Containers**: open clams and other containers as they reach your bags
-  (off by default; see *Opening containers*).
-- **Window skin**: Modern, WoW Forever, Classic, EllesmereUI, ElvUI or
-  Automatic (see *Skins*).
-- Open the window automatically at the auction house, the mailbox and the
-  bank (all on by default), or a vendor. It closes again when you leave,
-  unless you'd opened it yourself; tick **Close it when I leave** to close
-  it then too.
-- **Untrained recipe categories**: one checkbox per category of recipes you
-  haven't learned yet. Untick one, such as Camping if you'll never build
-  those, and Materialist stops keeping materials for it.
-- **Your other characters**: tick or untick each one.
+**Options** is split into cards, in this order:
+
+- **Window**: where it opens by itself (the auction house, the mailbox and
+  the bank are on by default, a vendor is off), and whether walking away
+  closes it even if you opened it yourself. Its **size** (80% to 140%), a
+  *Reset position and size* button, and its **skin** (see *Skins*).
+- **Bags and tooltips**: icons on items in your bags (a coin for Sell, a
+  pocket watch for Keep, a letter for Mail, the profession's icon for
+  Needed), quest item marks (red X / yellow ?), coloured borders instead of
+  icons, and a line in item tooltips.
+- **What to keep**: whether recipes you haven't learned count, and how far
+  ahead to plan for them (see *Keep horizon*); Season of Discovery recipes
+  (off by default; see Known limits); ignoring potions, gear and other
+  non-materials (on by default; raw fish and meat still count for
+  Cooking); pointing out trade goods none of your professions use; and
+  ignoring a profession once its skill reaches 300 (a tier cap like 75/75
+  doesn't count, so that profession just shows "train next rank").
+  **Items you've set yourself** lists every item you've marked Always Sell,
+  Always Keep or hidden, each with a *Remove* button, plus *Clear all*,
+  which asks first.
+- **Your bank and other characters**: include your bank in the list; count
+  your other characters' professions, with a tick for each character; your
+  bank alt's name and what to send it; and who gets your unbound gear.
+- **Selling**: the vendor bag icon on or off, whether items the auction
+  house pays more for can be sold at a vendor (not by default), and where
+  auction prices come from.
+- **Opening containers**: open clams and other containers as they reach
+  your bags (off by default; see *Opening containers*).
+- **Recipes you haven't learned**: one line per profession, folded away.
+  Click one for a tick box per kind of recipe. Untick one, such as Camping
+  if you'll never make those, and Materialist stops keeping materials for
+  it.
+
+Hover any setting for more about it.
 
 ## Skins
 
-Pick the window's look in Options under *Window skin*, or with
+Pick the window's look in Options under *Window*, or with
 `/mats skin`:
 
 - **Modern**: Materialist's own flat, dark look, with thin borders and a
@@ -354,7 +368,7 @@ coin** for Sell and Unused, a **vendor bag** for Vendor, a **pocket watch**
 for Keep, a **letter** for Mail, and the **icon of the profession that needs
 it** for Needed (so Bolt of Silk shows Tailoring's icon, Soul Dust shows
 Enchanting's). The same icons appear in the window and in tooltips. Untick
-*Mark Needed items with their profession's icon* in Options to leave Needed
+*Use the profession's icon for items I still need* in Options to leave Needed
 items unmarked.
 
 Icons rather than colours, because item quality already owns slot border
@@ -393,6 +407,8 @@ depends on the bag addon.
 
 - `/materialist` or `/mats`: open or close the window
 - `/materialist options`: open the Options view
+- `/materialist reset`: put the window back in the middle of the screen, at
+  its first size
 - `/materialist horizon <points>`: the keep horizon (0 = no limit)
 - `/materialist on` / `off`: bag marks
 - `/materialist icons` / `borders`: corner icons (default) or coloured borders

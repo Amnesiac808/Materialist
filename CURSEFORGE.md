@@ -1,10 +1,10 @@
-Materialist sorts the crafting materials in your bags and bank by what they're still useful for. It reads your professions' recipes and marks each material as needed, worth keeping, worth mailing to another of your characters, or safe to sell. It also flags any item that sells for more at a vendor than on the auction house.
+Materialist sorts the crafting materials in your bags and bank by what they're still useful for. It reads your professions' recipes and marks each material as needed, worth keeping, worth mailing to another of your characters, or safe to sell. It also points out any item a vendor pays more for than the auction house.
 
 Made for WoW Forever.
 
 ### Getting started
 
-Type `/mats` (or `/materialist`), or click Materialist in the minimap's addon menu. The window lists your crafting professions at the top. Click Scan next to each one. This opens the profession so Materialist can read its recipes, learned and unlearned. Opening a profession from your spellbook does the same, and it reads the profession again each time you open it.
+Type `/mats` (or `/materialist`), or click Materialist in the minimap's addon menu. The first time, it opens on the Professions tab, which lists your crafting professions. Click Scan next to each one. This opens the profession so Materialist can read its recipes, learned and unlearned. Opening a profession from your spellbook does the same, and it reads the profession again each time you open it.
 
 Profession data is kept per character, so do this once on each character.
 
@@ -19,7 +19,7 @@ Profession data is kept per character, so do this once on each character.
 - **Done**: a quest item that starts a quest you've already completed.
 - **Quest?**: a quest item that none of the quests in your log mention. Usually left over from an abandoned quest, but a quest can use an item without naming it, so check before deleting.
 
-The tooltip on any item shows its verdict and the reason: the recipe that needs it and the skill where that recipe goes grey, or which of your characters wants it.
+The tooltip on any item says what to do with it and why: the recipe that needs it and the skill where that recipe goes grey, or which of your characters wants it.
 
 Verdicts are about skill-ups only, not about whether you still want to craft an item for its own sake.
 
@@ -37,12 +37,12 @@ Marks work with most bag addons, since nearly all of them build their slots from
 
 ### The window
 
-The Items view lists every material with a verdict, and anything marked Vendor, from your bags and bank, with stacks added together.
+The Items view lists every material Materialist has marked, and anything marked Vendor, from your bags and bank, with stacks added together.
 
 - Drag or click a row to pick the item up, then drop it on the auction house, a mailbox or a vendor.
 - Shift-click a row to link it in chat.
 - Right-click a row to set it to Always Sell or Always Keep, or to hide it from the list.
-- Filter by verdict, or search by name. Vendor items show with Sell.
+- Filter by mark, or search by name. Each filter shows its count, and Vendor items show with Sell.
 - Items in your bank show as "+30 in bank" next to the name. The bank is remembered from your last visit, so this still shows when you're elsewhere.
 - The footer shows what your Sell, Vendor and Unused items would fetch at a vendor.
 
@@ -64,7 +64,7 @@ Soulbound, locked and hidden items are never attached. It won't add items to a m
 
 ### At the bank
 
-Put in bank and Take from bank each open a menu of verdicts with a stack count, for example Keep (6 stacks). Pick one and every stack of it moves across. The last entry, Everything the list shows, follows the window's current filters and search.
+Put in bank and Take from bank each open a menu of groups with a stack count, for example Keep (6 stacks). Pick one and every stack of it moves across. The last entry, Everything the list shows, follows the window's current filters and search.
 
 Stacks move one at a time, the same as right-clicking them. Hidden and locked items stay where they are. It stops if the bank or your bags fill up, if the bank closes or if combat starts, and it won't start while a vendor, mailbox or trade window is open.
 
@@ -82,29 +82,29 @@ At the auction house the window has a Check AH prices button. It searches the au
 
 An item is marked Vendor when a vendor pays more for it than the auction house would after its 5% cut. The auction house price is that of the third cheapest item listed, so one item listed far too cheap doesn't set it. The tooltip shows both prices, where the price came from and how old it is. Needed, Keep and Mail items are never marked Vendor.
 
-If you have AuctionMaster or Auctionator, Materialist can use their prices too. AH prices from, in Options, picks Newest available (the default, whichever price is most recent), Materialist's own check, AuctionMaster or Auctionator.
+If you have AuctionMaster or Auctionator, Materialist can use their prices too. Auction prices from, in Options, picks Newest available (the default, whichever price is most recent), Materialist's own check, AuctionMaster or Auctionator.
 
 Prices are kept per realm and faction, and dropped after 30 days.
 
 ### Options
 
-- Bag marks and tooltip verdicts on or off, and icons or borders.
-- Quest item marks on or off.
-- Whether untrained recipes count, and how far ahead to look.
-- Untrained recipe categories to leave out, such as Camping.
-- Ignore potions, gear and other non-materials (on by default). Raw fish and meat still count for Cooking.
-- Ignore a profession once it's maxed.
-- Include the bank, and choose which of your other characters count.
-- The bank alt's name, and what it receives.
-- Who receives your unbound gear.
-- Vendor marks on or off, where auction house prices come from, and whether items the AH pays more for can be vendored.
-- Open clams and other containers as they reach your bags.
-- The window's skin, where it opens by itself, and whether leaving closes it.
+Options is split into cards:
+
+- **Window**: where it opens by itself, whether walking away closes it, its size and its skin.
+- **Bags and tooltips**: bag icons on or off, quest item marks, icons or borders, and the line in item tooltips.
+- **What to keep**: recipes you haven't learned and how far ahead to plan for them, Season of Discovery recipes, potions and other non-materials, unused trade goods, maxed professions, and the items you've set yourself, listed by name with a Remove button for each.
+- **Your bank and other characters**: the bank, which characters count, your bank alt and what to send it, and who gets your unbound gear.
+- **Selling**: the vendor bag icon, whether items the auction house pays more for can be sold at a vendor, and where auction prices come from.
+- **Opening containers**: open clams and other containers as they reach your bags.
+- **Recipes you haven't learned**, folded into one line per profession.
+
+The window can be dragged taller or wider from its bottom-right corner, and has a key binding under Key Bindings > AddOns.
 
 ### Slash commands
 
 - `/mats` or `/materialist`: open or close the window
 - `/mats options`: open Options
+- `/mats reset`: put the window back in the middle of the screen, at its first size
 - `/mats horizon <points>`: how far ahead Keep looks (0 for no limit)
 - `/mats on` or `/mats off`: bag marks
 - `/mats icons` or `/mats borders`: the style of bag mark

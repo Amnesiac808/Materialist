@@ -173,14 +173,14 @@ function Materialist:FillMail(target)
 	local current = box and box:GetText() or ""
 	local used = UsedAttachments()
 	if used > 0 and current:lower() ~= target.name:lower() then
-		Say(("the mail you're writing already has items for %s -- send or clear it first."):format(
+		Say(("the mail you're writing already has items for %s. Send or clear it first."):format(
 			current ~= "" and current or "someone else"
 		))
 		return
 	end
 	local room = MAX_ATTACHMENTS - used
 	if room <= 0 then
-		Say("this mail is full -- press Send, then click again.")
+		Say("this mail is full. Press Send, then click again.")
 		return
 	end
 	if box then
@@ -201,7 +201,7 @@ function Materialist:FillMail(target)
 			Say(("stopped after %d stack%s: the mail window closed or combat started."):format(attached, attached == 1 and "" or "s"))
 		elseif attached > 0 then
 			local more = left > 0 and (" %d more left: send this one, then click again."):format(left) or ""
-			Say(("attached %d stack%s for %s -- press Send.%s"):format(attached, attached == 1 and "" or "s", target.name, more))
+			Say(("attached %d stack%s for %s. Press Send.%s"):format(attached, attached == 1 and "" or "s", target.name, more))
 		end
 		Materialist:RefreshListPanel()
 	end

@@ -1,3 +1,17 @@
+## 1.13.0
+
+- Options is shorter and easier to find your way around. Each part sits on its own card with a title, starting with the window (where it opens, its size and its skin), then bags and tooltips, what to keep, your bank and other characters, selling, opening containers, and recipes you haven't learned. The long notes moved into the tooltips: hover any setting for more.
+- Recipe categories are folded into one line per profession, such as "Tailoring: 17 categories, 2 left out". Click a line to choose its categories.
+- The items you've set yourself are listed by name, with what each is set to (Always Sell, Always Keep or Hidden) and a Remove button for each. Clear all now asks first.
+- The window can be made bigger or smaller in Options, and dragged taller or wider from its bottom-right corner. Reset position and size, or /mats reset, puts it back.
+- Professions have their own tab, so the Items page is just your items, with more room for the list. The tab shows a count while a profession still needs a scan, and until something is scanned the window opens there.
+- The Items page sits on a card like Options: the item count in its title, then the search box and the filters, then a line, then the list.
+- Two key bindings, under Key Bindings > AddOns > Materialist: open the window, and open Options. The key bindings come in a new file, so they need WoW restarted once.
+- The list's filters say how many items each has, and a new Hidden filter shows the items you've hidden (this used to be a setting in Options).
+- Bag marks fade along with the items the game's bag search greys out.
+- Plainer wording throughout: tooltips, Options, the list and chat messages. For example "Item overrides" is now "Items you've set yourself", and "Don't vendor what the AH pays more for" is now "Don't sell what the auction house pays more for".
+- The list's footer has more room, so the vendor value and the help line no longer crowd the list. In the Modern skin the thin scroll bars sit beside the cards, so the cards line up on every tab.
+
 ## 1.12.0
 
 - Bag marks are now small round icons in a thin gold ring, matching the bag icons AuctionMaster added in its 12.1 version, at the same size and in the same corner. With both addons on, Materialist's icon sits just left of AuctionMaster's instead of on top of it. When both say an item can go (Sell, Unused, the item of a finished quest, or Vendor where AuctionMaster also says vendor), only AuctionMaster's icon shows, as it also says where to sell it. With either addon alone, its icon takes the corner.

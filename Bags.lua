@@ -230,7 +230,10 @@ local function SlotSized(button)
 	return w <= MAX_SLOT and h <= MAX_SLOT
 end
 
-local function PaintMarker(button, itemID, link)
+-- Marks on items the game's bag search greys out fade with them.
+local FILTERED_ALPHA = 0.25
+
+local function PaintMarker(button, itemID, link, filtered)
 	local status, entry
 	if itemID and not SlotSized(button) then
 		itemID = nil
@@ -278,6 +281,7 @@ local function PaintMarker(button, itemID, link)
 	for _, edge in ipairs(m.edges) do
 		edge:SetShown(border)
 	end
+	m.frame:SetAlpha(filtered and FILTERED_ALPHA or 1)
 	m.frame:Show()
 end
 
@@ -318,7 +322,7 @@ local function SlotItem(button, icon)
 			return nil
 		end
 	end
-	return info.itemID, info.hyperlink
+	return info.itemID, info.hyperlink, info.isFiltered
 end
 
 local function PaintButton(button)
@@ -418,11 +422,14 @@ local function WatchForBags()
 		"MAIL_SHOW",
 		"PLAYER_INTERACTION_MANAGER_FRAME_SHOW",
 		"PLAYER_REGEN_ENABLED",
+		"INVENTORY_SEARCH_UPDATE",
 	}) do
 		pcall(watcher.RegisterEvent, watcher, e)
 	end
 	watcher:SetScript("OnEvent", function(_, event)
-		if event ~= "PLAYER_REGEN_ENABLED" then
+		if event == "INVENTORY_SEARCH_UPDATE" then
+			RepaintAll()
+		elseif event ~= "PLAYER_REGEN_ENABLED" then
 			OnBagsOpened()
 		elseif repaintAfterCombat then
 			repaintAfterCombat = false
@@ -471,14 +478,14 @@ end
 -- Tooltips: work with any bag addon, since every one shows the same tooltip.
 ----------------------------------------------------------------------------
 local VERDICT = {
-	needed = { "Materialist: Needed - still gives skill-ups", 0.85, 0.85, 0.85 },
-	keep = { "Materialist: Keep - an untrained recipe uses it", 1, 0.82, 0 },
-	safe = { "Materialist: Sell - no recipe gives skill-ups from it now", 0.15, 1, 0.3 },
-	unused = { "Materialist: Sell - none of your professions use it", 0.15, 1, 0.3 },
-	alt = { "Materialist: Mail - another of your characters wants it", 0.55, 0.75, 1 },
-	questdone = { "Materialist: Done - you've completed the quest this starts", 1, 0.45, 0.45 },
+	needed = { "Materialist: Needed (still gives skill-ups)", 0.85, 0.85, 0.85 },
+	keep = { "Materialist: Keep (a recipe you haven't learned uses it)", 1, 0.82, 0 },
+	safe = { "Materialist: Sell (no recipe gives skill-ups from it now)", 0.15, 1, 0.3 },
+	unused = { "Materialist: Sell (none of your professions use it)", 0.15, 1, 0.3 },
+	alt = { "Materialist: Mail (another of your characters wants it)", 0.55, 0.75, 1 },
+	questdone = { "Materialist: Done (you've finished the quest this starts)", 1, 0.45, 0.45 },
 	questold = {
-		"Materialist: Quest? - none of your current quests mention it, so it's probably left over. Check before deleting.",
+		"Materialist: Quest? None of your current quests mention it, so it's probably left over. Check before you delete it.",
 		1,
 		0.8,
 		0.4,
@@ -537,12 +544,12 @@ local function AddVerdictLines(tooltip, itemID, status, entry, overridden)
 		icon = icon .. " "
 	end
 	if entry and entry.tool then
-		tooltip:AddLine(("%sMaterialist: Needed - a tool %s uses"):format(icon, entry.tool), v[2], v[3], v[4])
+		tooltip:AddLine(("%sMaterialist: Needed (a tool for %s)"):format(icon, entry.tool), v[2], v[3], v[4])
 		return
 	end
 	if overridden then
 		tooltip:AddLine(
-			("%sMaterialist: %s (your override)"):format(icon, status == "keep" and "Keep" or "Sell"),
+			("%sMaterialist: %s (you set this)"):format(icon, status == "keep" and "Keep" or "Sell"),
 			v[2],
 			v[3],
 			v[4]
@@ -567,7 +574,7 @@ end
 local function AddVendorLines(tooltip, vend)
 	local coins = Materialist.CoinText
 	local icon = Materialist.InlineIcon("vendor", 0)
-	tooltip:AddLine(icon .. " Materialist: Vendor - sells for more at a vendor than on the AH", 0.15, 1, 0.3, true)
+	tooltip:AddLine(icon .. " Materialist: Vendor (a vendor pays more than the auction house)", 0.15, 1, 0.3, true)
 	local age = Materialist.AgeText(vend.age)
 	tooltip:AddLine(
 		("    Vendor %s. AH %s, %s after its 5%% cut (%s%s)"):format(

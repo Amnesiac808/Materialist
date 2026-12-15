@@ -1,5 +1,10 @@
 Materialist = CreateFrame("Frame", "MaterialistEventFrame")
 
+-- Key Bindings > AddOns (Bindings.xml)
+BINDING_HEADER_MATERIALIST = "Materialist"
+BINDING_NAME_MATERIALIST_TOGGLE = "Open or close the window"
+BINDING_NAME_MATERIALIST_OPTIONS = "Open or close Options"
+
 local DEFAULTS = {
 	enabled = true, -- marks on bag slots
 	tooltipHint = true,
@@ -23,6 +28,7 @@ local DEFAULTS = {
 	-- Leaving any of those closes the window, even one you opened yourself;
 	-- without this it closes only if it opened itself there.
 	closeOnLeave = false,
+	scale = 1, -- the window's size; it can also be dragged taller or wider
 	bankAlt = "", -- a character to send materials to; empty for none
 	bankAltSends = { keep = true, safe = false, unused = false },
 	-- A character to send unbound green-or-better weapons and armour to (an
@@ -365,21 +371,21 @@ local TOGGLES = {
 	off = { "enabled", false, "bag marks off." },
 	maxon = { "disableAtMax", true, "maxed professions are ignored." },
 	maxoff = { "disableAtMax", false, "maxed professions count too." },
-	untrainedon = { "includeUntrained", true, "untrained recipes count -- their materials are kept." },
+	untrainedon = { "includeUntrained", true, "recipes you haven't learned count, so their materials are kept." },
 	untrainedoff = { "includeUntrained", false, "only recipes you know count now." },
-	sodon = { "includeSoD", true, "untrained Season of Discovery recipes count too." },
-	sodoff = { "includeSoD", false, "untrained Season of Discovery recipes are left out." },
-	tooltipon = { "tooltipHint", true, "tooltip verdicts on." },
-	tooltipoff = { "tooltipHint", false, "tooltip verdicts off." },
-	vendoron = { "markVendor", true, "items that sell for more at a vendor than on the AH are flagged." },
-	vendoroff = { "markVendor", false, "vendor-versus-AH flags off." },
+	sodon = { "includeSoD", true, "Season of Discovery recipes you haven't learned count too." },
+	sodoff = { "includeSoD", false, "Season of Discovery recipes you haven't learned are left out." },
+	tooltipon = { "tooltipHint", true, "tooltip lines on." },
+	tooltipoff = { "tooltipHint", false, "tooltip lines off." },
+	vendoron = { "markVendor", true, "items a vendor pays more for than the auction house get a bag icon." },
+	vendoroff = { "markVendor", false, "vendor bag icons off." },
 	openon = { "autoOpenContainers", true, "clams and other containers open when they reach your bags." },
 	openoff = { "autoOpenContainers", false, "containers stay shut until you open them." },
 	icons = { "borderMarks", false, "bag marks are corner icons." },
 	borders = { "borderMarks", true, "bag marks are coloured borders." },
 }
 
-local HELP = "/materialist (or /mats) opens the window. Also: options, horizon <points>, on, off, icons, borders, maxon, maxoff, "
+local HELP = "/materialist (or /mats) opens the window. Also: options, reset (puts the window back in the middle), horizon <points>, on, off, icons, borders, maxon, maxoff, "
 	.. "untrainedon, untrainedoff, sodon, sodoff, tooltipon, tooltipoff, vendoron, vendoroff, openon, openoff, opencheck, color r g b [a], keepcolor r g b [a], "
 	.. "ahcheck (check AH prices, or stop), skin auto|modern|forever|classic|ellesmere|elvui, refresh, status, debug [recipe name]"
 
@@ -406,6 +412,9 @@ SlashCmdList["MATERIALIST"] = function(msg)
 		end
 	elseif cmd == "options" or cmd == "config" then
 		Materialist:ToggleListPanel("options")
+	elseif cmd == "reset" then
+		Materialist:ResetWindow()
+		Say("the window is back in the middle of the screen, at its first size.")
 	elseif cmd == "horizon" then
 		local n = tonumber(rest)
 		if n and n >= 0 then
@@ -508,7 +517,7 @@ function Materialist:PrintStatus()
 		end
 	end
 	if not any then
-		print("  Nothing scanned yet on this character -- /materialist, then click Scan next to a profession.")
+		print("  Nothing scanned yet on this character. Type /mats, then click Scan next to a profession.")
 	end
 	local c = Materialist.CountStatuses()
 	print(("  Materials: %d needed, %d keep, %d sell, %d for your other characters"):format(c.needed, c.keep, c.safe, c.alt))

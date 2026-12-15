@@ -1,0 +1,8 @@
+<Bindings>
+	<Binding name="MATERIALIST_TOGGLE" header="MATERIALIST" category="ADDONS">
+		Materialist:ToggleListPanel("items")
+	</Binding>
+	<Binding name="MATERIALIST_OPTIONS" category="ADDONS">
+		Materialist:ToggleListPanel("options")
+	</Binding>
+</Bindings>
