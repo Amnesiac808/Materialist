@@ -54,6 +54,12 @@ verdict and the reason: which recipes, the skill each goes grey at, or which
 of your characters wants it. For example, a Keep item might list
 *Tailoring: Admiral's Hat (Tailoring / Hoods, grey at 245)*.
 
+The tooltip also says how many your other characters have, in their bags
+and in their bank as of their last visit, such as *Your other characters:
+Brindle 40 (30 in bank), Tansy 5*. A character counts once you've logged in
+on it with Materialist 1.14.0 or later. Untick *Show how many my other
+characters have* in Options to leave this out.
+
 A verdict is only about skill-ups, not whether you still want to craft the
 item for its own sake. That call is still yours.
 
@@ -124,12 +130,14 @@ in the full name and attaches those items, up to the 12 a mail can hold.
 - **Items marked Mail** go to the character that wants them, preferring one
   that needs an item over one that only keeps it.
 - **A bank alt** (optional, in Options under *Your bank and other
-  characters*): type its full name,
-  first name and surname, and it receives your Keep items. Just the first
-  name works too if Materialist has seen that character. You can also send it Sell and Unused items.
-  It doesn't need Materialist or any professions.
-- **Unbound gear** (optional, in the same part of Options): name a character,
-  such as your enchanter, and it receives your weapons and armour that are
+  characters*): click the button and pick it from your characters, and it
+  receives your Keep items. The list has every character of yours you can
+  mail that has logged in with Materialist 1.14.0 or later, so log in on
+  your bank alt once. *Type a name...* takes one it hasn't seen yet: type the
+  full name, first name and surname. You can also send it Sell and Unused
+  items. It doesn't need any professions.
+- **Unbound gear** (optional, in the same part of Options): pick a character
+  the same way, such as your enchanter, and it receives your weapons and armour that are
   green or better and not soulbound, the Bind on Equip gear you'd disenchant.
   The gear gets its own button, such as *BoE to Brindle (4)*, apart from the
   Mail button, even when it goes to your bank alt. Hover it to see what it
@@ -300,13 +308,16 @@ the window, one opens Options).
 **Options** is split into cards, in this order:
 
 - **Window**: where it opens by itself (the auction house, the mailbox and
-  the bank are on by default, a vendor is off), and whether walking away
-  closes it even if you opened it yourself. Its **size** (80% to 140%), a
+  the bank are on by default, a vendor is off), and whether it waits until
+  there's something to do there (off by default: something to sell at the
+  auction house or a vendor, something to mail at the mailbox, Keep
+  materials to put away or something to take out at the bank). Then whether
+  walking away closes it even if you opened it yourself. Its **size** (80% to 140%), a
   *Reset position and size* button, and its **skin** (see *Skins*).
 - **Bags and tooltips**: icons on items in your bags (a coin for Sell, a
   pocket watch for Keep, a letter for Mail, the profession's icon for
   Needed), quest item marks (red X / yellow ?), coloured borders instead of
-  icons, and a line in item tooltips.
+  icons, a line in item tooltips, and how many your other characters have.
 - **What to keep**: whether recipes you haven't learned count, and how far
   ahead to plan for them (see *Keep horizon*); Season of Discovery recipes
   (off by default; see Known limits); ignoring potions, gear and other
@@ -319,7 +330,8 @@ the window, one opens Options).
   which asks first.
 - **Your bank and other characters**: include your bank in the list; count
   your other characters' professions, with a tick for each character; your
-  bank alt's name and what to send it; and who gets your unbound gear.
+  bank alt, picked from your characters, and what to send it; and who gets
+  your unbound gear.
 - **Selling**: the vendor bag icon on or off, whether items the auction
   house pays more for can be sold at a vendor (not by default), and where
   auction prices come from.

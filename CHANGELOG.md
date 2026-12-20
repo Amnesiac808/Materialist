@@ -1,3 +1,9 @@
+## 1.14.0
+
+- Pick your bank alt and the character who gets your unbound gear from a list of your characters, instead of typing their full names. The list has every character you can mail that has logged in with this version, including ones with no professions, so log in on your bank alt once. Type a name... is still there for a character it hasn't seen yet.
+- Item tooltips say how many your other characters have, in their bags and in their bank as of their last visit, such as "Your other characters: Brindle 40 (30 in bank), Tansy 5". A character counts once you've logged in on it with this version. Untick Show how many my other characters have, in Options under Bags and tooltips, to leave it out.
+- A new choice in Options under Window, Only when there's something to do there, has the window open by itself only when it has work for you: at the auction house, something you could sell there; at a vendor, something with a Sell button; at the mailbox, something to mail to one of your characters; at the bank, Keep materials to put away or something in the bank to take out. It's off by default, so the window opens as before.
+
 ## 1.13.0
 
 - Options is shorter and easier to find your way around. Each part sits on its own card with a title, starting with the window (where it opens, its size and its skin), then bags and tooltips, what to keep, your bank and other characters, selling, opening containers, and recipes you haven't learned. The long notes moved into the tooltips: hover any setting for more.

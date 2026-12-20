@@ -398,13 +398,9 @@ local function SaveSummary()
 	end
 end
 
--- Only characters you can mail: same faction, same or connected realm.
-local function BuildAltIndex(s)
-	altIndex, altEntries = {}, {}
-	if not s.useAlts then
-		return
-	end
-	local me = UnitGUID and UnitGUID("player")
+-- Whether this character can mail one saved with this realm and faction:
+-- the same faction, on the same or a connected realm.
+local function Mailable()
 	local myRealm, myFaction = MyRealm(), UnitFactionGroup("player")
 	local connected = {}
 	if GetAutoCompleteRealms then
@@ -412,9 +408,21 @@ local function BuildAltIndex(s)
 			connected[NormRealm(realm)] = true
 		end
 	end
+	return function(c)
+		return c.faction == myFaction and (c.realm == myRealm or connected[c.realm] == true)
+	end
+end
+
+-- Only characters you can mail: same faction, same or connected realm.
+local function BuildAltIndex(s)
+	altIndex, altEntries = {}, {}
+	if not s.useAlts then
+		return
+	end
+	local me = UnitGUID and UnitGUID("player")
+	local reachable = Mailable()
 	for guid, alt in pairs(MaterialistDB.alts) do
-		local reachable = alt.faction == myFaction and (alt.realm == myRealm or connected[alt.realm])
-		if guid ~= me and reachable and not s.altsOff[guid] and alt.items then
+		if guid ~= me and reachable(alt) and not s.altsOff[guid] and alt.items then
 			for itemID, code in pairs(alt.items) do
 				local list = altIndex[itemID]
 				if not list then
@@ -433,6 +441,102 @@ function Materialist.AltsFor(itemID)
 		BuildIndex()
 	end
 	return altIndex[itemID]
+end
+
+----------------------------------------------------------------------------
+-- Your characters: every one you log in on, with professions or without (a
+-- bank alt has none), so Options can offer them by name. Each also keeps a
+-- count of what's in its bags and, from its last visit, its bank, so
+-- tooltips can say what your other characters hold. The bags are counted
+-- after login and after every bag change, never as you log out: on WoW
+-- Forever they read as empty then.
+----------------------------------------------------------------------------
+-- nil when the game reports no bag slots at all: the bags can't be read
+-- right now, so the last count is kept.
+local function CountBags()
+	local counts, slots = {}, 0
+	for _, bag in ipairs((Materialist.Containers())) do
+		local n = C_Container.GetContainerNumSlots(bag) or 0
+		slots = slots + n
+		for slot = 1, n do
+			local info = C_Container.GetContainerItemInfo(bag, slot)
+			if info and info.itemID then
+				counts[info.itemID] = (counts[info.itemID] or 0) + (info.stackCount or 1)
+			end
+		end
+	end
+	return slots > 0 and counts or nil
+end
+
+function Materialist.SaveCharacter()
+	local guid = UnitGUID and UnitGUID("player")
+	local name = Materialist.PlayerName()
+	if not (guid and name and MaterialistDB and MaterialistDB.chars) then
+		return
+	end
+	local c = MaterialistDB.chars[guid] or {}
+	-- Should the surname ever come back empty, keep the one already saved.
+	if c.name and not Materialist.HasSurname(name) and Materialist.FirstName(c.name) == name then
+		name = c.name
+	end
+	c.name = name
+	c.realm = MyRealm()
+	c.faction = UnitFactionGroup("player")
+	c.seen = time()
+	c.bags = CountBags() or c.bags or {}
+	local bank = MaterialistCharDB and MaterialistCharDB.bank
+	if bank and bank.items then
+		local counts = {}
+		for itemID, rec in pairs(bank.items) do
+			counts[itemID] = rec.c
+		end
+		c.bank, c.bankAt = counts, bank.at
+	end
+	MaterialistDB.chars[guid] = c
+end
+
+-- Your other characters this one can mail, by name: everyone you've logged
+-- in on since 1.14.0, and anyone with professions saved before that.
+function Materialist.MailableCharacters()
+	local me = UnitGUID and UnitGUID("player")
+	local reachable = Mailable()
+	local byGUID, list = {}, {}
+	for _, source in ipairs({ MaterialistDB.chars or {}, MaterialistDB.alts }) do
+		for guid, c in pairs(source) do
+			if guid ~= me and not byGUID[guid] and c.name and reachable(c) then
+				byGUID[guid] = true
+				list[#list + 1] = c.name
+			end
+		end
+	end
+	table.sort(list, function(a, b)
+		return a:lower() < b:lower()
+	end)
+	return list
+end
+
+-- How many of an item each of your other characters has, most first:
+-- { name =, bags =, bank = }.
+function Materialist.HeldElsewhere(itemID)
+	local me = UnitGUID and UnitGUID("player")
+	local list = {}
+	for guid, c in pairs(MaterialistDB.chars or {}) do
+		if guid ~= me then
+			local bags = c.bags and c.bags[itemID] or 0
+			local bank = c.bank and c.bank[itemID] or 0
+			if bags + bank > 0 then
+				list[#list + 1] = { name = c.name or "?", bags = bags, bank = bank }
+			end
+		end
+	end
+	table.sort(list, function(a, b)
+		local x, y = a.bags + a.bank, b.bags + b.bank
+		if x ~= y then
+			return x > y
+		end
+		return a.name < b.name
+	end)
+	return list
 end
 
 -- Every character Materialist has seen except this one, for the Options list.

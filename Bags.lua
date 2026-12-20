@@ -591,15 +591,45 @@ local function AddVendorLines(tooltip, vend)
 	)
 end
 
+-- "Your other characters: Brindle 40 (30 in bank), Tansy 5". First names
+-- keep it short.
+local MAX_HOLDERS = 4
+
+local function AddHeldLines(tooltip, itemID)
+	local held = Materialist.HeldElsewhere(itemID)
+	if #held == 0 then
+		return
+	end
+	local parts = {}
+	for i = 1, math.min(#held, MAX_HOLDERS) do
+		local h = held[i]
+		local text = ("%s %d"):format(Materialist.FirstName(h.name), h.bags + h.bank)
+		if h.bank > 0 then
+			text = text .. (h.bags > 0 and (" (%d in bank)"):format(h.bank) or " (in bank)")
+		end
+		parts[#parts + 1] = text
+	end
+	if #held > MAX_HOLDERS then
+		parts[#parts + 1] = ("%d more"):format(#held - MAX_HOLDERS)
+	end
+	tooltip:AddLine("Your other characters: " .. table.concat(parts, ", "), 0.55, 0.75, 1, true)
+end
+
 local function AddTooltipLines(tooltip, itemID, link)
-	if not (type(itemID) == "number" and MaterialistDB and MaterialistDB.settings.tooltipHint) then
+	local s = MaterialistDB and MaterialistDB.settings
+	if not (type(itemID) == "number" and s and (s.tooltipHint or s.tooltipCounts)) then
 		return
 	end
 	local status, entry, overridden = Materialist.GetItemStatus(itemID)
-	AddVerdictLines(tooltip, itemID, status, entry, overridden)
-	local vend = Materialist.VendorVerdict(itemID, link, status)
-	if vend then
-		AddVendorLines(tooltip, vend)
+	if s.tooltipHint then
+		AddVerdictLines(tooltip, itemID, status, entry, overridden)
+		local vend = Materialist.VendorVerdict(itemID, link, status)
+		if vend then
+			AddVendorLines(tooltip, vend)
+		end
+	end
+	if s.tooltipCounts then
+		AddHeldLines(tooltip, itemID)
 	end
 end
 

@@ -8,6 +8,7 @@ BINDING_NAME_MATERIALIST_OPTIONS = "Open or close Options"
 local DEFAULTS = {
 	enabled = true, -- marks on bag slots
 	tooltipHint = true,
+	tooltipCounts = true, -- what your other characters hold, in tooltips
 	includeUntrained = true,
 	-- Untrained recipes only keep materials if they go grey within this many
 	-- points of your current skill; 0 means no limit.
@@ -25,6 +26,10 @@ local DEFAULTS = {
 	autoOpenMerchant = false,
 	autoOpenMail = true, -- the mailer lives in the window
 	autoOpenBank = true, -- so do the bank's Put / Take buttons
+	-- ...only when there's something to do there: something to sell, mail,
+	-- or put in or take out of the bank. Off: with few items marked Sell, it
+	-- can mean the window hardly ever opens, which surprises.
+	autoOpenWhenUseful = false,
 	-- Leaving any of those closes the window, even one you opened yourself;
 	-- without this it closes only if it opened itself there.
 	closeOnLeave = false,
@@ -109,8 +114,10 @@ function Materialist.EnsureDB()
 	end
 	s.excludedCats = s.excludedCats or {}
 	s.altsOff = s.altsOff or {}
+	s.autoOpenOnlyUseful = nil -- a 1.14.0 test build's name for autoOpenWhenUseful, on by default there
 	MaterialistDB.overrides = MaterialistDB.overrides or {}
 	MaterialistDB.alts = MaterialistDB.alts or {}
+	MaterialistDB.chars = MaterialistDB.chars or {}
 	MaterialistDB.ahPrices = MaterialistDB.ahPrices or {}
 	-- Profession data used to be account-wide, which mixed one character's
 	-- recipes into another's bags. It's per character now; the old shared copy
@@ -212,6 +219,7 @@ local AUTO_OPEN = {
 	MAIL_SHOW = "autoOpenMail",
 }
 local AUTO_CLOSE = { AUCTION_HOUSE_CLOSED = true, MERCHANT_CLOSED = true, MAIL_CLOSED = true }
+local PLACE = { AUCTION_HOUSE_SHOW = "ah", MERCHANT_SHOW = "merchant", MAIL_SHOW = "mail" }
 
 -- Forever doesn't send MAIL_CLOSED when you leave the mailbox (AuctionMaster
 -- notes it, and EllesmereUI says the same of retail), so the game's "done
@@ -266,8 +274,10 @@ end)
 -- then. Changes are read at once: the bank can't be read once it's closed.
 local SnapshotBankSoon = Debounced(0.3, function()
 	Materialist:SnapshotBank()
+	Materialist.SaveCharacter()
 	Materialist:RefreshListPanel()
 end)
+
 
 Materialist:RegisterEvent("PLAYER_LOGIN")
 Materialist:SetScript("OnEvent", function(self, event, ...)
@@ -310,6 +320,7 @@ Materialist:SetScript("OnEvent", function(self, event, ...)
 		C_Timer.After(2, function()
 			Materialist.ReadQuestItems()
 			Materialist.ReadQuestLog()
+			Materialist.SaveCharacter()
 			Materialist:RefreshAll()
 		end)
 	elseif event == "BAG_UPDATE_DELAYED" then
@@ -319,12 +330,15 @@ Materialist:SetScript("OnEvent", function(self, event, ...)
 		Materialist.ReadQuestItems()
 		Materialist.EnsureHooked()
 		Materialist:SnapshotBank()
+		-- What this character holds, for the others' tooltips. The event
+		-- already sums up a burst of changes, so it's read at once.
+		Materialist.SaveCharacter()
 		Materialist:RefreshListPanel()
 	elseif event == "BANKFRAME_OPENED" then
 		Materialist.bankOpen = true
 		Materialist:SnapshotBank()
 		SnapshotBankSoon()
-		Materialist:AutoOpenPanel(MaterialistDB.settings.autoOpenBank and true or false)
+		Materialist:AutoOpenPanel(MaterialistDB.settings.autoOpenBank and true or false, "bank")
 		Materialist:RefreshListPanel()
 	elseif event == "BANKFRAME_CLOSED" then
 		Materialist.bankOpen = false
@@ -345,7 +359,7 @@ Materialist:SetScript("OnEvent", function(self, event, ...)
 		elseif event == "AUCTION_HOUSE_SHOW" then
 			Materialist.ahOpen = true
 		end
-		Materialist:AutoOpenPanel(MaterialistDB.settings[AUTO_OPEN[event]] and true or false)
+		Materialist:AutoOpenPanel(MaterialistDB.settings[AUTO_OPEN[event]] and true or false, PLACE[event])
 		Materialist:RefreshListPanel()
 	elseif AUTO_CLOSE[event] then
 		if event == "MAIL_CLOSED" then

@@ -62,7 +62,7 @@ local sellableShown = {} -- item IDs of shown rows with a Sell button, for Sell 
 local autoOpened = false
 local refreshQueued = false
 
-local RefreshItems, RefreshOptions, RefreshMailBar, LayoutFilters, PlaceListBottom
+local RefreshItems, RefreshOptions, RefreshMailBar, LayoutFilters, PlaceListBottom, OpenNameMenu
 
 local Skin = Materialist.Skin
 
@@ -1445,12 +1445,9 @@ RefreshOptions = function()
 			box:SetText(tostring(S()[box.key]))
 		end
 	end
-	for _, box in ipairs(v.nameBoxes) do
-		if not box:HasFocus() then
-			box:SetText(S()[box.key] or "")
-			box:SetCursorPosition(0) -- show the start of a long name
-			box:ShowPlaceholder()
-		end
+	for _, b in ipairs(v.namePicks) do
+		local name = S()[b.key] or ""
+		b:SetText(name ~= "" and name or "|cff999999None|r")
 	end
 	v.sourceButton:SetText(Materialist.AHSourceLabel(S().ahSource))
 	v.skinButton:SetText(Skin.Label(S().skin))
@@ -1548,6 +1545,74 @@ function Materialist:ResetWindow()
 	end
 end
 
+-- Typing a name: for a character Materialist hasn't seen log in yet.
+local function AskName(key, title)
+	if not StaticPopup_Show then
+		return
+	end
+	StaticPopupDialogs.MATERIALIST_TYPE_NAME = StaticPopupDialogs.MATERIALIST_TYPE_NAME
+		or {
+			text = "%s\n\nType the full name, first name and surname.",
+			button1 = OKAY or "OK",
+			button2 = CANCEL or "Cancel",
+			hasEditBox = true,
+			maxLetters = 48,
+			OnShow = function(self, data)
+				local box = self.GetEditBox and self:GetEditBox() or self.editBox or self.EditBox
+				if box then
+					box:SetText(S()[data] or "")
+					box:HighlightText()
+				end
+			end,
+			OnAccept = function(self, data)
+				local box = self.GetEditBox and self:GetEditBox() or self.editBox or self.EditBox
+				S()[data] = ((box and box:GetText()) or ""):match("^%s*(.-)%s*$")
+				Materialist:RefreshListPanel()
+			end,
+			EditBoxOnEnterPressed = function(box, data)
+				local dialog = box:GetParent()
+				StaticPopupDialogs.MATERIALIST_TYPE_NAME.OnAccept(dialog, data)
+				dialog:Hide()
+			end,
+			EditBoxOnEscapePressed = function(box)
+				box:GetParent():Hide()
+			end,
+			timeout = 0,
+			whileDead = true,
+			hideOnEscape = true,
+		}
+	StaticPopup_Show("MATERIALIST_TYPE_NAME", title, nil, key)
+end
+
+-- Your characters this one can mail, then None, then typing a name.
+function OpenNameMenu(owner)
+	local key, current = owner.key, S()[owner.key] or ""
+	local function Choose(name)
+		return function()
+			S()[key] = name
+			Materialist:RefreshListPanel()
+		end
+	end
+	local names = Materialist.MailableCharacters()
+	if not (MenuUtil and MenuUtil.CreateContextMenu) then
+		AskName(key, owner.title)
+		return
+	end
+	MenuUtil.CreateContextMenu(owner, function(_, root)
+		root:CreateTitle(owner.title)
+		for _, name in ipairs(names) do
+			root:CreateButton(name .. (name:lower() == current:lower() and "  (chosen)" or ""), Choose(name))
+		end
+		if #names == 0 then
+			root:CreateTitle("Log in on your other characters once and they show up here.")
+		end
+		root:CreateButton("None" .. (current == "" and "  (chosen)" or ""), Choose(""))
+		root:CreateButton("Type a name...", function()
+			AskName(key, owner.title)
+		end)
+	end)
+end
+
 local function BuildOptionsView()
 	local v = CreateFrame("Frame", nil, panel)
 	local side, bottom = Skin.Margins()
@@ -1565,7 +1630,7 @@ local function BuildOptionsView()
 	content:SetSize(PANEL_W - 60, 1)
 	scroll:SetScrollChild(content)
 	v.scroll, v.content = scroll, content
-	v.checks, v.numbers, v.nameBoxes, v.notes, v.layout = {}, {}, {}, {}, {}
+	v.checks, v.numbers, v.namePicks, v.notes, v.layout = {}, {}, {}, {}, {}
 	v.columns, v.colX = {}, {}
 	Skin.ScrollFrame(scroll, true)
 
@@ -1747,43 +1812,15 @@ local function BuildOptionsView()
 		end)
 		return fs
 	end
-	local function NameBox(key, label, tip, group)
-		local box = CreateFrame("EditBox", nil, content, "InputBoxTemplate")
-		box:SetSize(170, 20)
-		box:SetAutoFocus(false)
-		Skin.EditBox(box, true)
-		box:SetMaxLetters(48)
-		box.key = key
-		box:SetScript("OnEnterPressed", function(self)
-			self:ClearFocus()
-		end)
-		box:SetScript("OnEscapePressed", function(self)
-			self:SetText(S()[key] or "")
-			self:ClearFocus()
-		end)
-		-- "None" in grey while it's empty
-		box.placeholder = Text(box, "GameFontDisableSmall")
-		box.placeholder:SetPoint("LEFT", 1, 0)
-		box.placeholder:SetText("None")
-		box.ShowPlaceholder = function(self)
-			self.placeholder:SetShown((self:GetText() or "") == "" and not self:HasFocus())
-		end
-		box:SetScript("OnEditFocusGained", function(self)
-			self.placeholder:Hide()
-		end)
-		box:SetScript("OnEditFocusLost", function(self)
-			local name = (self:GetText() or ""):match("^%s*(.-)%s*$")
-			if name ~= S()[key] then
-				S()[key] = name
-				Materialist:RefreshListPanel()
-			end
-			self:SetText(S()[key])
-			self:SetCursorPosition(0) -- show the start of a long name
-			self:ShowPlaceholder()
-		end)
-		v.nameBoxes[#v.nameBoxes + 1] = box
-		Labelled(label, box, 0, tip .. " Leave it empty for none.", group)
-		return box
+	-- A character's name, picked from a menu of your own characters (or
+	-- typed, for one Materialist hasn't seen yet).
+	local function NamePick(key, label, tip, group)
+		local b = MakeButton(content, "", 170)
+		b.key, b.title = key, label
+		b:SetScript("OnClick", OpenNameMenu)
+		v.namePicks[#v.namePicks + 1] = b
+		Labelled(label, b, 0, tip, group)
+		return b
 	end
 
 	-- Window -------------------------------------------------------------
@@ -1799,6 +1836,11 @@ local function BuildOptionsView()
 	end
 	Label("Open by itself at")
 	Row(nil, opens)
+	Toggle(
+		"autoOpenWhenUseful",
+		"Only when there's something to do there",
+		"At the auction house: something you could sell there. At a vendor: something with a Sell button. At the mailbox: something to mail to one of your characters. At the bank: Keep materials to put away, or something in the bank to take out and use, sell or mail."
+	)
 	Toggle(
 		"closeOnLeave",
 		"Close it when I leave, even if I opened it myself",
@@ -1860,6 +1902,11 @@ local function BuildOptionsView()
 		"Borders are easier to spot, but they cover the quality colour your bag addon may show. Pink means sell and teal means keep. To change the colours, type /mats color or /mats keepcolor."
 	)
 	Toggle("tooltipHint", "Add a line to item tooltips", "Says whether to sell, keep or use the item, and which recipes it's for.")
+	Toggle(
+		"tooltipCounts",
+		"Show how many my other characters have",
+		"Counts what's in each of your other characters' bags, and their bank as of their last visit. A character shows up once you've logged in on it with this version."
+	)
 
 	-- What counts --------------------------------------------------------
 	Header("What to keep")
@@ -1929,10 +1976,10 @@ local function BuildOptionsView()
 	Add(function(y)
 		return LayoutAlts(v, y)
 	end)
-	NameBox(
+	NamePick(
 		"bankAlt",
 		"Bank alt",
-		"A character to send your materials to. At the mailbox you get a button that mails them. Type the full name, first name and surname.",
+		"A character to send your materials to. At the mailbox you get a button that mails them. Click to pick one of your characters.",
 		"mail"
 	)
 	local sends = {}
@@ -1951,10 +1998,10 @@ local function BuildOptionsView()
 		)
 	end
 	Row("Send it", sends, 0, "mail")
-	NameBox(
+	NamePick(
 		"gearTo",
 		"Send unbound gear to",
-		"Weapons and armour, green or better, that aren't soulbound yet, like Bind on Equip gear for your enchanter to disenchant. It gets its own button at the mailbox. Type the full name, first name and surname.",
+		"Weapons and armour, green or better, that aren't soulbound yet, like Bind on Equip gear for your enchanter to disenchant. It gets its own button at the mailbox. Click to pick one of your characters.",
 		"mail"
 	)
 	Note(
@@ -2196,9 +2243,61 @@ end
 -- no visit before it (a second close event, say) closes nothing.
 local visiting = false
 
-function Materialist:AutoOpenPanel(open)
+-- Whether the window has anything to do at a place, for "only when
+-- there's something to do there": at the auction house, something you could
+-- list (not soulbound, and not worth more to a vendor); at a vendor,
+-- something with a Sell button; at the mailbox, something to mail. At the
+-- bank: Keep materials in your bags to put away, or, in the bank as it was
+-- last seen, anything else Materialist has a verdict on, to take out and
+-- use, sell or mail.
+local function HasWork(place)
+	if place == "mail" then
+		return #Materialist.MailTargets() > 0
+	end
+	local function Useful(itemID, link, bound, inBank)
+		if Materialist.IsHidden(itemID) then
+			return false
+		end
+		local status = Materialist.GetItemStatus(itemID)
+		local vendor = Materialist.VendorVerdict(itemID, link, status) ~= nil
+		if place == "ah" then
+			return (status == "safe" or status == "unused") and not bound and not vendor
+		elseif place == "merchant" then
+			status = vendor and "vendor" or status
+			return SELLABLE[status] and SellPrice(itemID) > 0 and not Materialist.SellBlocked(itemID, link)
+		elseif place == "bank" then
+			if inBank then
+				return status ~= nil and status ~= "keep"
+			end
+			return status == "keep"
+		end
+		return true
+	end
+	for _, bag in ipairs((Materialist.Containers())) do
+		for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+			local info = C_Container.GetContainerItemInfo(bag, slot)
+			if info and info.itemID and Useful(info.itemID, info.hyperlink, info.isBound) then
+				return true
+			end
+		end
+	end
+	local bank = place == "bank" and MaterialistCharDB.bank
+	if bank then
+		for itemID, rec in pairs(bank.items) do
+			if Useful(itemID, rec.l, false, true) then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+function Materialist:AutoOpenPanel(open, place)
 	visiting = true
 	if open == false then
+		return
+	end
+	if place and S().autoOpenWhenUseful and not HasWork(place) then
 		return
 	end
 	BuildPanel()

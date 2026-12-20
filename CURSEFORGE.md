@@ -19,7 +19,7 @@ Profession data is kept per character, so do this once on each character.
 - **Done**: a quest item that starts a quest you've already completed.
 - **Quest?**: a quest item that none of the quests in your log mention. Usually left over from an abandoned quest, but a quest can use an item without naming it, so check before deleting.
 
-The tooltip on any item says what to do with it and why: the recipe that needs it and the skill where that recipe goes grey, or which of your characters wants it.
+The tooltip on any item says what to do with it and why: the recipe that needs it and the skill where that recipe goes grey, or which of your characters wants it. It also says how many your other characters have, in their bags and their bank.
 
 Verdicts are about skill-ups only, not about whether you still want to craft an item for its own sake.
 
@@ -46,7 +46,7 @@ The Items view lists every material Materialist has marked, and anything marked 
 - Items in your bank show as "+30 in bank" next to the name. The bank is remembered from your last visit, so this still shows when you're elsewhere.
 - The footer shows what your Sell, Vendor and Unused items would fetch at a vendor.
 
-The window opens by itself at the auction house, mailbox and bank, and closes when you leave unless you opened it yourself. Each of these can be turned off in Options, and the vendor can be turned on. Tick Close it when I leave, and it closes when you walk away even if you opened it yourself.
+The window opens by itself at the auction house, mailbox and bank, and closes when you leave unless you opened it yourself. Each place can be turned off in Options, and the vendor can be turned on. Tick Only when there's something to do there, and it waits until you have something to sell, something to mail, or materials to put away or take out. Tick Close it when I leave, and it closes when you walk away even if you opened it yourself.
 
 ### Skins
 
@@ -56,9 +56,9 @@ Pick the window's look in Options or with `/mats skin`. Materialist draws three 
 
 The window shows a Mail button for each of your characters that has items to send. Clicking it fills in the name and attaches the items, up to 12 per mail. You press Send yourself. If there are more than 12, send that mail and click again.
 
-You can also set a bank alt in Options. It receives your Keep items, and Sell and Unused items too if you want. It doesn't need Materialist installed.
+You can also pick a bank alt in Options, from a list of your characters. It receives your Keep items, and Sell and Unused items too if you want. It doesn't need any professions.
 
-You can also name a character to receive your unbound gear: weapons and armour, green or better, that aren't soulbound. That suits an enchanter who disenchants your Bind on Equip finds. The gear gets its own BoE button, apart from the Mail button, even when it goes to your bank alt. Hover it to see what it will attach, and click an attachment to take it back off before pressing Send.
+You can also pick a character to receive your unbound gear: weapons and armour, green or better, that aren't soulbound. That suits an enchanter who disenchants your Bind on Equip finds. The gear gets its own BoE button, apart from the Mail button, even when it goes to your bank alt. Hover it to see what it will attach, and click an attachment to take it back off before pressing Send.
 
 Soulbound, locked and hidden items are never attached. It won't add items to a mail you've already started for someone else, and it stops if the mailbox closes.
 
@@ -90,8 +90,8 @@ Prices are kept per realm and faction, and dropped after 30 days.
 
 Options is split into cards:
 
-- **Window**: where it opens by itself, whether walking away closes it, its size and its skin.
-- **Bags and tooltips**: bag icons on or off, quest item marks, icons or borders, and the line in item tooltips.
+- **Window**: where it opens by itself, whether it waits until there's something to do there, whether walking away closes it, its size and its skin.
+- **Bags and tooltips**: bag icons on or off, quest item marks, icons or borders, the line in item tooltips, and your other characters' counts.
 - **What to keep**: recipes you haven't learned and how far ahead to plan for them, Season of Discovery recipes, potions and other non-materials, unused trade goods, maxed professions, and the items you've set yourself, listed by name with a Remove button for each.
 - **Your bank and other characters**: the bank, which characters count, your bank alt and what to send it, and who gets your unbound gear.
 - **Selling**: the vendor bag icon, whether items the auction house pays more for can be sold at a vendor, and where auction prices come from.
