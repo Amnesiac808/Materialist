@@ -8,8 +8,8 @@
 --   "unused" -- a trade good none of your professions use at all
 --   "alt"    -- not needed here, but another of your characters (one you can
 --               mail) needs or keeps it
---   "questdone" -- starts a quest you've already completed
---   "questold"  -- a quest item none of your current quests mention
+--   "questdone" -- a quest item, and you've completed every quest it's for
+--   "questold"  -- a quest item that isn't for any quest you have now
 --   nil      -- no verdict (not a material, unclear data, maxed profession)
 
 local GATHERING = { [182] = true, [393] = true, [356] = true, [794] = true }
@@ -122,10 +122,11 @@ end
 
 ----------------------------------------------------------------------------
 -- Quest items. One that starts a quest you've already completed is done
--- with, for certain. Any other quest item that none of the quests in your
--- log mention by name is probably left over from an abandoned or finished
--- quest -- flagged more cautiously, since a quest can use an item without
--- naming it.
+-- with, and so is one whose quests (Quests.lua knows most of them) you've all
+-- completed. Any other quest item that isn't for a quest you have now, going
+-- by that list and by what your log mentions by name, is flagged more
+-- cautiously: it can be for a quest you haven't started, or one that uses an
+-- item without naming it.
 ----------------------------------------------------------------------------
 local questItems = {} -- item ID -> quest ID it starts (or false), from your bags
 local questText -- every quest in your log, lower case; nil until it's been read
@@ -140,10 +141,12 @@ function Materialist.ReadQuestLog()
 	if not ok or type(n) ~= "number" then
 		return
 	end
-	local parts = {}
+	local parts, quests = {}, {}
 	for i = 1, n do
 		local okInfo, info = pcall(C_QuestLog.GetInfo, i)
 		if okInfo and type(info) == "table" and not info.isHeader and info.questID then
+			local quest = { id = info.questID, title = info.title, index = i }
+			quests[#quests + 1] = quest
 			parts[#parts + 1] = info.title or ""
 			if GetQuestLogQuestText then
 				local okText, description, objectives = pcall(GetQuestLogQuestText, i)
@@ -154,7 +157,8 @@ function Materialist.ReadQuestLog()
 			end
 			if C_QuestLog.GetQuestObjectives then
 				local okObj, list = pcall(C_QuestLog.GetQuestObjectives, info.questID)
-				for _, objective in ipairs(okObj and list or {}) do
+				quest.objectives = okObj and list or {}
+				for _, objective in ipairs(quest.objectives) do
 					parts[#parts + 1] = objective.text or ""
 				end
 			end
@@ -162,6 +166,17 @@ function Materialist.ReadQuestLog()
 	end
 	questText = table.concat(parts, "\n"):lower()
 	questVerdicts = {}
+	if Materialist.SetQuestLog then
+		Materialist.SetQuestLog(quests)
+		for itemID, startsQuest in pairs(questItems) do
+			Materialist.LearnQuestItem(itemID, startsQuest)
+		end
+	end
+end
+
+-- Whether the game itself calls something in your bags a quest item.
+function Materialist.IsQuestItem(itemID)
+	return questItems[itemID] ~= nil
 end
 
 function Materialist.ReadQuestItems()
@@ -177,6 +192,9 @@ function Materialist.ReadQuestItems()
 				local info = C_Container.GetContainerItemInfo(bag, slot)
 				if info and info.itemID then
 					questItems[info.itemID] = quest.questID or false
+					if Materialist.LearnQuestItem then
+						Materialist.LearnQuestItem(info.itemID, quest.questID)
+					end
 				end
 			end
 		end
@@ -191,11 +209,16 @@ local function QuestVerdict(itemID)
 	local verdict = questVerdicts[itemID]
 	if verdict == nil then
 		verdict = false
-		if startsQuest then
+		local use = Materialist.QuestUse and Materialist.QuestUse(itemID)
+		if use == "now" then
+			verdict = false
+		elseif startsQuest then
 			local isDone = C_QuestLog.IsQuestFlaggedCompleted
-			if isDone and isDone(startsQuest) then
+			if use ~= "later" and isDone and isDone(startsQuest) then
 				verdict = "questdone"
 			end
+		elseif use == "done" then
+			verdict = "questdone"
 		elseif questText then
 			local name = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(itemID)
 			if name and name ~= "" and not questText:find(name:lower(), 1, true) then

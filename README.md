@@ -46,8 +46,8 @@ that's also what lets your characters see each other's needs (see below).
 | **Mail** | This character doesn't need it, but another of yours does (or keeps it). Only characters you can mail count: same faction, same or connected realm. |
 | **Keep** | Nothing you know needs it today, but a recipe you haven't trained does, and it's within reach (see *Keep horizon*). |
 | **Needed** | A recipe you already know can still give skill-ups from it, or it's a tool your profession needs in your bags (enchanting rods, Arclight Spanner, Gyromatic Micro-Adjustor, Philosopher's Stone). |
-| **Done** | A quest item that starts a quest you've already completed. |
-| **Quest?** | A quest item none of the quests in your log mention. Probably left over from an abandoned quest, but check before deleting (see *Quest items*). |
+| **Done** | A quest item, and you've finished every quest it's known to be for. |
+| **Quest?** | A quest item that isn't for any quest you have now. Its tooltip says which quest it's for, so check before deleting (see *Quest items*). |
 
 Hover any item (in your bags, bank or the window) and the tooltip shows the
 verdict and the reason: which recipes, the skill each goes grey at, or which
@@ -82,18 +82,60 @@ Blacksmithing needs Copper Bars, the ore on your miner isn't marked Mail.
 
 ## Quest items
 
-Quest items get one of two marks, kept separate because one is certain and
-the other is a hint:
+Item tooltips name the quests an item is for, with each quest's number and
+where you are with it:
 
-- **Done** (red X): the item *starts* a quest that you've already
-  completed. You can't use it again.
-- **Quest?** (yellow ?): a quest item that none of the quests in your log
-  mention by name, in their objectives or description. That's usually
-  left over from a quest you abandoned. But a quest can use an item without
-  naming it, so Materialist only hints; check before you delete one.
+- in your log, with how many you have, or ready to hand in
+- not started: who gives it, where, and from what level
+- repeatable, finished, or only for the other side or another class
+- finished, and the item came from it (some of those are tools you still use)
 
-Quest items you still need, and items that start a quest you haven't done
-yet, get no mark. Switch quest marks off in Options if you don't want them.
+For cloth, ore, potions and other things lots of quests ask for, only the
+quests in your log are listed. Untick *Show which quests an item is for* in
+Options to leave the lines out.
+
+Quest items also get one of two marks:
+
+- **Done** (red X): you've finished every quest the item is known to be for.
+- **Quest?** (yellow ?): it isn't for any quest you have now. It may be left
+  from a quest you dropped, or be for one you haven't started. The tooltip
+  says which; check before you delete one.
+
+Quest items for a quest in your log or a repeatable one, and items that start
+a quest you haven't done yet, get no mark. Switch quest marks off in Options
+if you don't want them.
+
+### Deleting what's left over
+
+Rows marked **Done** in the list have a *Delete* button. The first click asks
+"Sure?" and the second deletes; moving the mouse away or waiting a few seconds
+takes the question back. It deletes one stack at a time (the game allows no
+more for each click), from your bags only, and it can't be undone.
+
+Some things stay useful long after their quest, so these never get the button:
+
+- keys, and anything else that opens a door, chest or cage
+- anything with a use, such as the Scepter of Celebras
+- anything you can equip
+- anything a quest gave you, and anything for a quest that comes back each year
+
+Hover the row to see why it has no button. To delete one of these anyway, drag
+it out of your bags as usual. *Always Keep*, in the right-click menu, takes the
+button off any other item.
+
+### Where the quest list comes from
+
+An addon can't go online, so Materialist ships with a list of about 4,000 items
+and the quests they belong to. `tools/quests.py` pulls it from the internet
+again for each release: the WoW Forever client's own tables (from
+[wago.tools](https://wago.tools)),
+[AllTheThings](https://github.com/ATTWoWAddon/AllTheThings) and
+[pfQuest](https://github.com/shagu/pfQuest). Their licences are in
+`LICENSE-DATA.txt`.
+
+It also learns as you play. When a quest in your log, or an NPC you hand
+things in to, asks for an item the list doesn't have, Materialist remembers it
+for all your characters. No other addon is needed for any of this.
 
 ## Keep horizon
 
@@ -317,7 +359,8 @@ the window, one opens Options).
 - **Bags and tooltips**: icons on items in your bags (a coin for Sell, a
   pocket watch for Keep, a letter for Mail, the profession's icon for
   Needed), quest item marks (red X / yellow ?), coloured borders instead of
-  icons, a line in item tooltips, and how many your other characters have.
+  icons, a line in item tooltips, which quests an item is for, and how many
+  your other characters have.
 - **What to keep**: whether recipes you haven't learned count, and how far
   ahead to plan for them (see *Keep horizon*); Season of Discovery recipes
   (off by default; see Known limits); ignoring potions, gear and other

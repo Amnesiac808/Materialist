@@ -483,7 +483,7 @@ local VERDICT = {
 	safe = { "Materialist: Sell (no recipe gives skill-ups from it now)", 0.15, 1, 0.3 },
 	unused = { "Materialist: Sell (none of your professions use it)", 0.15, 1, 0.3 },
 	alt = { "Materialist: Mail (another of your characters wants it)", 0.55, 0.75, 1 },
-	questdone = { "Materialist: Done (you've finished the quest this starts)", 1, 0.45, 0.45 },
+	questdone = { "Materialist: Done (you've finished the quests this is for)", 1, 0.45, 0.45 },
 	questold = {
 		"Materialist: Quest? None of your current quests mention it, so it's probably left over. Check before you delete it.",
 		1,
@@ -556,7 +556,14 @@ local function AddVerdictLines(tooltip, itemID, status, entry, overridden)
 		)
 		return
 	end
-	tooltip:AddLine(icon .. v[1], v[2], v[3], v[4], true)
+	local text = v[1]
+	local reason = status == "questold" and Materialist.KeepReason and Materialist.KeepReason(itemID)
+	if status == "questold" and Materialist.QuestUse and Materialist.QuestUse(itemID) == "later" then
+		text = "Materialist: Quest? It's for a quest you haven't started."
+	elseif reason then
+		text = ("Materialist: Quest? None of your current quests mention it, but %s, so you may still need it."):format(reason)
+	end
+	tooltip:AddLine(icon .. text, v[2], v[3], v[4], true)
 	if status == "alt" then
 		AddAlts(tooltip, entry and entry.alts, "    ")
 		return
@@ -617,7 +624,7 @@ end
 
 local function AddTooltipLines(tooltip, itemID, link)
 	local s = MaterialistDB and MaterialistDB.settings
-	if not (type(itemID) == "number" and s and (s.tooltipHint or s.tooltipCounts)) then
+	if not (type(itemID) == "number" and s and (s.tooltipHint or s.tooltipCounts or s.tooltipQuests)) then
 		return
 	end
 	local status, entry, overridden = Materialist.GetItemStatus(itemID)
@@ -627,6 +634,9 @@ local function AddTooltipLines(tooltip, itemID, link)
 		if vend then
 			AddVendorLines(tooltip, vend)
 		end
+	end
+	if s.tooltipQuests and Materialist.AddQuestLines then
+		Materialist.AddQuestLines(tooltip, itemID, Materialist.IsQuestItem(itemID))
 	end
 	if s.tooltipCounts then
 		AddHeldLines(tooltip, itemID)

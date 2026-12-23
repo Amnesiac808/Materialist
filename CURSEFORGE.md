@@ -16,10 +16,12 @@ Profession data is kept per character, so do this once on each character.
 - **Sell**: your recipes use it, but none of them can give a skill-up any more.
 - **Vendor**: it sells for more at a vendor than on the auction house. Any item you could sell can get this, not only materials. See Vendor or auction house below.
 - **Unused**: a trade good none of your professions use. This only appears once all your crafting professions have been scanned.
-- **Done**: a quest item that starts a quest you've already completed.
-- **Quest?**: a quest item that none of the quests in your log mention. Usually left over from an abandoned quest, but a quest can use an item without naming it, so check before deleting.
+- **Done**: a quest item, and you've finished every quest it's known to be for. Its row has a Delete button, which asks before it deletes. Keys, things with a use, things you can equip and things a quest gave you never get one.
+- **Quest?**: a quest item that isn't for any quest you have now. It may be left from a quest you dropped, or be for one you haven't started. Its tooltip says which, so check before deleting.
 
 The tooltip on any item says what to do with it and why: the recipe that needs it and the skill where that recipe goes grey, or which of your characters wants it. It also says how many your other characters have, in their bags and their bank.
+
+It names the quests an item is for too, with each quest's number, and says whether it's in your log, ready to hand in, repeatable, finished or not started, and who gives it. The list of about 4,000 quest items comes with the addon, and Materialist adds to it as you play. It's made from the game's own data, AllTheThings and pfQuest.
 
 Verdicts are about skill-ups only, not about whether you still want to craft an item for its own sake.
 
@@ -91,7 +93,7 @@ Prices are kept per realm and faction, and dropped after 30 days.
 Options is split into cards:
 
 - **Window**: where it opens by itself, whether it waits until there's something to do there, whether walking away closes it, its size and its skin.
-- **Bags and tooltips**: bag icons on or off, quest item marks, icons or borders, the line in item tooltips, and your other characters' counts.
+- **Bags and tooltips**: bag icons on or off, quest item marks, icons or borders, the line in item tooltips, which quests an item is for, and your other characters' counts.
 - **What to keep**: recipes you haven't learned and how far ahead to plan for them, Season of Discovery recipes, potions and other non-materials, unused trade goods, maxed professions, and the items you've set yourself, listed by name with a Remove button for each.
 - **Your bank and other characters**: the bank, which characters count, your bank alt and what to send it, and who gets your unbound gear.
 - **Selling**: the vendor bag icon, whether items the auction house pays more for can be sold at a vendor, and where auction prices come from.

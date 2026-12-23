@@ -12,3 +12,4 @@ ignore:
   - CHANGELOG.md
   - CURSEFORGE.md
   - art
+  - tools

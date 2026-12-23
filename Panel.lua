@@ -20,6 +20,10 @@ local PROF_H = 20
 -- At a vendor every row keeps room for a Sell button on the right, so the
 -- columns stay lined up whether or not a row has one.
 local SELL_W, SELL_H = 38, 18
+-- The same goes for the Delete button on what finished quests left behind.
+local DELETE_W = 50
+local SURE_FOR = 5 -- seconds the button waits for the second click
+local SURE_FROM = 0.4 -- sooner than this is a double-click, not an answer
 local SELLABLE = { safe = true, vendor = true, unused = true }
 
 local STATUS_ORDER = { questdone = 1, questold = 2, vendor = 3, safe = 4, unused = 5, alt = 6, keep = 7, needed = 8 }
@@ -43,7 +47,7 @@ local FILTERS = {
 	{ "alt", "Mail", "This character doesn't need it, but another of yours on this realm does." },
 	{ "keep", "Keep", "No recipe you know needs these now, but one you haven't learned yet will." },
 	{ "needed", "Needed", "Recipes you know that still give skill-ups use these." },
-	{ "quest", "Quest", "Quest items you've finished with, or that none of your current quests mention." },
+	{ "quest", "Quest", "Quest items you've finished with (these can have a Delete button), or that aren't for a quest you have now." },
 	{ "hidden", "Hidden", "Items you've hidden. Tick to see them again (dimmed), then right-click one to bring it back." },
 }
 -- Both quest verdicts share one filter; Vendor items show with Sell.
@@ -356,6 +360,71 @@ local function SellButtonTooltip(self)
 	GameTooltip:Show()
 end
 
+-- Delete: the first click asks "Sure?", the second one deletes. Moving the
+-- mouse away or waiting too long takes the question back.
+local asking -- { itemID, at }, while a button is asking
+
+local function LabelDeleteButtons()
+	for _, row in ipairs(rows) do
+		row.delete:SetText(asking and asking.itemID == row.itemID and "|cffff6666Sure?|r" or "Delete")
+	end
+end
+
+local function DeleteButtonTooltip(self)
+	local itemID = self.row.itemID
+	local stack, stacks, count = Materialist.StackToDelete(itemID)
+	if not stack then
+		GameTooltip:Hide()
+		return
+	end
+	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+	GameTooltip:SetText(("Delete %s%s"):format(stack.link or "this", stack.count > 1 and (" x" .. stack.count) or ""), 1, 1, 1)
+	if asking and asking.itemID == itemID then
+		GameTooltip:AddLine("Click again to delete it. You can't undo this.", 1, 0.45, 0.45, true)
+	else
+		GameTooltip:AddLine("You've finished every quest this is known to be for.", 0.9, 0.9, 0.9, true)
+		if stacks > 1 then
+			GameTooltip:AddLine(("You have %d in %d stacks. The game deletes one stack at a time."):format(count, stacks), 0.9, 0.9, 0.9, true)
+		end
+		GameTooltip:AddLine("Click, then click again to confirm.", 0.7, 0.7, 0.7, true)
+	end
+	GameTooltip:Show()
+end
+
+local function StopAsking()
+	if asking then
+		asking = nil
+		LabelDeleteButtons()
+	end
+end
+
+local function DeleteButtonClick(self)
+	local itemID = self.row.itemID
+	if not itemID then
+		return
+	end
+	if asking and asking.itemID == itemID then
+		if GetTime() - asking.at >= SURE_FROM then
+			StopAsking()
+			GameTooltip:Hide()
+			Materialist.DeleteStack(itemID)
+		end
+		return
+	end
+	local question = { itemID = itemID, at = GetTime() }
+	asking = question
+	LabelDeleteButtons()
+	DeleteButtonTooltip(self)
+	C_Timer.After(SURE_FOR, function()
+		if asking == question then
+			StopAsking()
+			if GameTooltip:IsOwned(self) then
+				DeleteButtonTooltip(self)
+			end
+		end
+	end)
+end
+
 local function GetRow(i)
 	local row = rows[i]
 	if row then
@@ -412,6 +481,24 @@ local function GetRow(i)
 	end)
 	row.ahTag:Hide()
 
+	row.delete = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+	row.delete:SetSize(DELETE_W, SELL_H)
+	row.delete:SetPoint("RIGHT", -2, 0)
+	if row.delete.SetNormalFontObject then
+		row.delete:SetNormalFontObject("GameFontNormalSmall")
+		row.delete:SetHighlightFontObject("GameFontHighlightSmall")
+	end
+	row.delete:SetText("Delete")
+	Skin.Button(row.delete, true)
+	row.delete.row = row
+	row.delete:SetScript("OnClick", DeleteButtonClick)
+	row.delete:SetScript("OnEnter", DeleteButtonTooltip)
+	row.delete:SetScript("OnLeave", function()
+		StopAsking()
+		GameTooltip:Hide()
+	end)
+	row.delete:Hide()
+
 	row.status = Text(row, "GameFontNormalSmall")
 	row.status:SetPoint("RIGHT", -4, 0)
 	row.status:SetWidth(76)
@@ -456,6 +543,9 @@ local function GetRow(i)
 			GameTooltip:SetBagItem(self.bag, self.slot)
 		else
 			GameTooltip:SetItemByID(self.itemID)
+		end
+		if self.keepReason then
+			GameTooltip:AddLine(("There's no Delete button for this because %s."):format(self.keepReason), 0.7, 0.7, 0.7, true)
 		end
 		GameTooltip:Show()
 	end)
@@ -568,6 +658,7 @@ local function ReadContainers(byID, list, bags, inBags)
 				else
 					it.bank = it.bank + n
 				end
+				it.opens = it.opens or info.hasLoot
 				Offer(it, bag, slot, info, inBags)
 			end
 		end
@@ -681,7 +772,15 @@ RefreshItems = function()
 		content:SetWidth(width)
 	end
 	local atVendor = Materialist.AtVendor()
-	local statusRight = atVendor and -(SELL_W + 6) or -4
+	local buttonRoom = atVendor and SELL_W or 0
+	for _, it in ipairs(visible) do
+		if it.status == "questdone" and it.count > 0 and not it.hidden and Materialist.KeepReason then
+			it.keepReason = Materialist.KeepReason(it.itemID, it.opens)
+			it.canDelete = not it.keepReason
+			buttonRoom = it.canDelete and math.max(buttonRoom, DELETE_W) or buttonRoom
+		end
+	end
+	local statusRight = buttonRoom > 0 and -(buttonRoom + 6) or -4
 	sellableShown = {}
 	for i, it in ipairs(visible) do
 		local row = GetRow(i)
@@ -696,6 +795,8 @@ RefreshItems = function()
 			sellableShown[#sellableShown + 1] = it.itemID
 		end
 		row.itemID, row.bag, row.slot, row.link = it.itemID, it.bag, it.slot, it.link
+		row.keepReason = it.keepReason
+		row.delete:SetShown(it.canDelete and true or false)
 		row.icon:SetTexture(it.icon)
 		row.icon:Show()
 		row.name:SetText(it.bank > 0 and ("%s |cff888888+%d in bank|r"):format(it.name, it.bank) or it.name)
@@ -716,11 +817,14 @@ RefreshItems = function()
 	for i = #visible + 1, #rows do
 		rows[i]:Hide()
 	end
+	LabelDeleteButtons()
 	if #visible == 0 then
 		local row = GetRow(1)
 		row.itemID, row.bag, row.slot, row.link = nil, nil, nil, nil
+		row.keepReason = nil
 		row.sell:Hide()
 		row.ahTag:Hide()
+		row.delete:Hide()
 		row.icon:Hide()
 		row.name:SetText(EmptyMessage())
 		row.name:SetTextColor(0.7, 0.7, 0.7)
@@ -1894,7 +1998,7 @@ local function BuildOptionsView()
 	Toggle(
 		"markQuestItems",
 		"Mark quest items I'm done with",
-		"A red X means the item starts a quest you've already done. A yellow ? means none of your current quests mention it, so it's probably left from a quest you dropped. Check before you delete one: some quests use an item without naming it."
+		"A red X means you've finished every quest the item is known to be for. A yellow ? means it isn't for any quest you have now: it may be left from a quest you dropped, or for one you haven't started. Point at the item to see which, and check before you delete one."
 	)
 	Toggle(
 		"borderMarks",
@@ -1902,6 +2006,11 @@ local function BuildOptionsView()
 		"Borders are easier to spot, but they cover the quality colour your bag addon may show. Pink means sell and teal means keep. To change the colours, type /mats color or /mats keepcolor."
 	)
 	Toggle("tooltipHint", "Add a line to item tooltips", "Says whether to sell, keep or use the item, and which recipes it's for.")
+	Toggle(
+		"tooltipQuests",
+		"Show which quests an item is for",
+		"Adds the quest's name and number, and whether it's in your log, finished or not started yet. For cloth, ore and other things lots of quests ask for, it shows only the quests in your log."
+	)
 	Toggle(
 		"tooltipCounts",
 		"Show how many my other characters have",

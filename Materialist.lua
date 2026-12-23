@@ -9,6 +9,7 @@ local DEFAULTS = {
 	enabled = true, -- marks on bag slots
 	tooltipHint = true,
 	tooltipCounts = true, -- what your other characters hold, in tooltips
+	tooltipQuests = true, -- which quests an item is for, in tooltips
 	includeUntrained = true,
 	-- Untrained recipes only keep materials if they go grey within this many
 	-- points of your current skill; 0 means no limit.
@@ -291,7 +292,7 @@ Materialist:SetScript("OnEvent", function(self, event, ...)
 		Materialist.EnsureDB()
 		-- Registering an event this client doesn't have errors, so each is
 		-- tried on its own.
-		local events = { "BAG_UPDATE_DELAYED", "SKILL_LINES_CHANGED", LEFT }
+		local events = { "BAG_UPDATE_DELAYED", "SKILL_LINES_CHANGED", "QUEST_PROGRESS", LEFT }
 		for _, set in ipairs({ TRADE_EVENTS, AUTO_OPEN, AUTO_CLOSE, BANK_EVENTS, QUEST_EVENTS }) do
 			for e in pairs(set) do
 				events[#events + 1] = e
@@ -303,7 +304,12 @@ Materialist:SetScript("OnEvent", function(self, event, ...)
 		-- A file added by an update loads only when WoW starts; a /reload
 		-- picks up changed files but not new ones.
 		local missing = {}
-		for _, file in ipairs({ { "Skin.lua", Materialist.Skin }, { "Open.lua", Materialist.Opener } }) do
+		for _, file in ipairs({
+			{ "Skin.lua", Materialist.Skin },
+			{ "Open.lua", Materialist.Opener },
+			{ "Quests.lua", Materialist.QuestsFor },
+			{ "QuestData.lua", Materialist.QuestData },
+		}) do
 			if not file[2] then
 				missing[#missing + 1] = file[1]
 			end
@@ -349,6 +355,10 @@ Materialist:SetScript("OnEvent", function(self, event, ...)
 		Materialist:RefreshListPanel()
 	elseif QUEST_EVENTS[event] then
 		ReadQuestsSoon()
+	elseif event == "QUEST_PROGRESS" then
+		if Materialist.LearnFromHandIn then
+			Materialist.LearnFromHandIn()
+		end
 	elseif event == "SKILL_LINES_CHANGED" then
 		SkillsChangedSoon()
 	elseif AUTO_OPEN[event] then
@@ -507,6 +517,7 @@ function Materialist:PrintStatus()
 			tostring(s.ahSource)
 		)
 	)
+	print("  " .. (Materialist.QuestListInfo and Materialist.QuestListInfo() or "quest list: not loaded, restart WoW"):gsub("^%l", string.upper))
 	local any = false
 	for _, prof in pairs(Materialist.Professions()) do
 		if prof.recipes then

@@ -1,3 +1,12 @@
+## 1.15.0
+
+- Item tooltips name the quests an item is for, with each quest's number, and say where you are with it: in your log and how many you have, ready to hand in, repeatable, finished, or not started and who gives it. It also says when a quest is only for the other side or another class. For cloth, ore and other things lots of quests ask for, only the quests in your log are shown. Untick Show which quests an item is for, in Options under Bags and tooltips, to leave the lines out.
+- Materialist comes with its own list for this, of about 4,000 items and 3,600 quests, made from the WoW Forever client's own data, AllTheThings and pfQuest. It also remembers quests it sees asking for an item the list doesn't have. No other addon is needed.
+- The red X now also covers items that don't start a quest, once you've finished every quest they're for. The yellow ? no longer shows on items a quest in your log or a repeatable quest takes, and its tooltip says when an item is for a quest you haven't started.
+- A Delete button in the list for what finished quests leave behind (the items marked Done). Click it, then click again to confirm: deleting can't be undone. It deletes one stack at a time, from your bags only. Keys, anything with a use, anything you can equip and anything a quest gave you never get the button, and the row's tooltip says why.
+- The yellow ? on a key or something with a use no longer says it's probably left over. It says you may still need it.
+- This version adds new files, so quit WoW and start it again after updating.
+
 ## 1.14.0
 
 - Pick your bank alt and the character who gets your unbound gear from a list of your characters, instead of typing their full names. The list has every character you can mail that has logged in with this version, including ones with no professions, so log in on your bank alt once. Type a name... is still there for a character it hasn't seen yet.
