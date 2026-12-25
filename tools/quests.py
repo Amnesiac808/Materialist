@@ -90,10 +90,11 @@ def items(s):
     return {int(p.split("x")[0]): int(p.split("x")[1]) if "x" in p else 0 for p in s.split(",") if p}
 
 
-# Their own notes on a name: "[H]", "(Alliance)", "(Before 2015)", "TODO: ...".
+# Their own notes on a name: "[H]", "(Alliance)", "(Before 2015)", "TODO: ...",
+# "Completes with ..." (in place of one).
 def clean(name):
     name = name.replace('\\"', '"')
-    name = re.sub(r"^TODO.*|\s*\((classic|TBC|Contributor|Original|Post \d|after \d|Orgrimmar;|Part 1 -).*|(?<=\d\)) / .*", "", name, flags=re.I)
+    name = re.sub(r"^(TODO|Completes with\b).*|\s*\((classic|TBC|Contributor|Original|Post \d|after \d|Orgrimmar;|Part 1 -).*|(?<=\d\)) / .*", "", name, flags=re.I)
     return re.sub(r"\s*(\[[^\]]*\]|\((A|H|Alliance|Horde|Repeatable|Before \d+|After \d+)\))", "", name).strip()
 
 
@@ -157,8 +158,8 @@ for i, qid in starts.items():
 for qid, q in quests.items():
     q["title"] = q["title"] or titles.get(qid, "")
 
-# Quests that never made it into the game.
-unused = {qid for qid, q in quests.items() if re.search(r"<(UNUSED|NYI|TXT|TEST)>|^(UNUSED|REUSE|DEPRECATED)\b|\(removed\)", q["title"], re.I)}
+# Quests that never made it into the game, and quest 1, a developer's test.
+unused = {qid for qid, q in quests.items() if re.search(r"<(UNUSED|NYI|TXT|TEST)>|^(UNUSED|REUSE|DEPRECATED)\b|\(removed\)|\(123\)aa$", q["title"], re.I)}
 for i in list(links):
     links[i] = {q: how for q, how in links[i].items() if q not in unused}
     if not links[i]: del links[i]

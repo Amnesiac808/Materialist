@@ -68,6 +68,8 @@ function Materialist:MoveStacks(direction, stacks)
 	end
 
 	local put = direction == "put"
+	-- The game's own bank window names the bank it's showing as it does this.
+	local bankType = put and Enum and Enum.BankType and Enum.BankType.Character or nil
 	local where = put and "into the bank" or "into your bags"
 	local i, moved, last = 0, 0, nil
 	moving = true
@@ -79,24 +81,30 @@ function Materialist:MoveStacks(direction, stacks)
 	end
 
 	local function Step()
+		-- Checked before every stack: with the bank gone, "using" a bag item
+		-- would use it for real (eat it, equip it) instead of banking it.
+		local why = InCombatLockdown() and "combat started"
+			or not Materialist.bankOpen and "the bank closed"
+			or OtherWindowOpen() and "another window (mail, vendor, trade) opened"
+			or CursorHasItem() and "you picked up an item"
 		if last then
-			-- Still sitting there, unlocked: there was no room for it.
 			local info = C_Container.GetContainerItemInfo(last.bag, last.slot)
-			if info and info.itemID == last.itemID and not info.isLocked then
+			local stayed = info and info.itemID == last.itemID and not info.isLocked
+			if stayed and not why then
+				-- Still sitting there, unlocked: there was no room for it.
 				Finish(("moved %s %s, then stopped: %s full."):format(
 					Plural(moved, "stack"),
 					where,
 					put and "the bank is" or "your bags are"
 				))
 				return
+			elseif not stayed then
+				moved = moved + 1
 			end
-			moved = moved + 1
 			last = nil
 		end
-		-- Checked before every stack: with the bank gone, "using" a bag item
-		-- would use it for real (eat it, equip it) instead of banking it.
-		if InCombatLockdown() or not Materialist.bankOpen or OtherWindowOpen() or CursorHasItem() then
-			Finish(("stopped after %s: the bank closed or combat started."):format(Plural(moved, "stack")))
+		if why then
+			Finish(("stopped after %s: %s."):format(Plural(moved, "stack"), why))
 			return
 		end
 		i = i + 1
@@ -107,7 +115,7 @@ function Materialist:MoveStacks(direction, stacks)
 		end
 		local info = C_Container.GetContainerItemInfo(stack.bag, stack.slot)
 		if info and info.itemID == stack.itemID and not info.isLocked then
-			C_Container.UseContainerItem(stack.bag, stack.slot)
+			C_Container.UseContainerItem(stack.bag, stack.slot, nil, bankType)
 			last = stack
 		end
 		C_Timer.After(STEP, Step)

@@ -1,8 +1,9 @@
 -- Turns the saved recipe data into a verdict per item, applying the current
 -- settings, untrained-category exclusions and your own overrides at lookup
 -- time. Verdicts:
---   "needed" -- a recipe you know still gives skill-ups from it, or it's a
---               tool one of your professions needs in your bags
+--   "needed" -- a recipe you know still gives skill-ups from it, a quest in
+--               your log wants it, or it's a tool one of your professions
+--               needs in your bags
 --   "keep"   -- nothing you know needs it, but an untrained recipe does
 --   "safe"   -- your recipes use it, but none can give a skill-up any more
 --   "unused" -- a trade good none of your professions use at all
@@ -18,18 +19,50 @@ local CONSUMABLE, FOOD_AND_DRINK = 0, 5
 -- Weapons, armor, recipes and quest items are never treated as materials.
 local NOT_MATERIALS = { [2] = true, [4] = true, [9] = true, [12] = true }
 
--- Tools a recipe needs in your bags but never uses up, so they never show up
--- as ingredients: item ID -> the profession that needs them.
+local BLACKSMITHING, LEATHERWORKING, ALCHEMY, COOKING, MINING = 164, 165, 171, 185, 186
+local ENGINEERING, ENCHANTING, FISHING, SKINNING = 202, 333, 356, 393
+
+-- Tools a profession needs in your bags but never uses up, so they never show
+-- up as ingredients: item ID -> the professions that need them. The list is
+-- the game's own (its SpellTotems and TotemCategory tables).
 local TOOLS = {
-	[6218] = 333, -- Runed Copper Rod
-	[6339] = 333, -- Runed Silver Rod
-	[11130] = 333, -- Runed Golden Rod
-	[11145] = 333, -- Runed Truesilver Rod
-	[16207] = 333, -- Runed Arcanite Rod
-	[6219] = 202, -- Arclight Spanner
-	[10498] = 202, -- Gyromatic Micro-Adjustor
-	[9149] = 171, -- Philosopher's Stone
+	[6218] = { ENCHANTING }, -- Runed Copper Rod
+	[6339] = { ENCHANTING }, -- Runed Silver Rod
+	[11130] = { ENCHANTING }, -- Runed Golden Rod
+	[11145] = { ENCHANTING }, -- Runed Truesilver Rod
+	[16207] = { ENCHANTING }, -- Runed Arcanite Rod
+	[6219] = { ENGINEERING }, -- Arclight Spanner
+	[10498] = { ENGINEERING }, -- Gyromatic Micro-Adjustor
+	[9149] = { ALCHEMY }, -- Philosopher's Stone
+	[13503] = { ALCHEMY }, -- Alchemist's Stone, which works as one
+	[15846] = { LEATHERWORKING }, -- Salt Shaker
+	[5956] = { BLACKSMITHING, ENGINEERING }, -- Blacksmith Hammer
+	[285280] = { BLACKSMITHING, ENGINEERING }, -- Mithril Blacksmith Hammer
+	[285281] = { BLACKSMITHING, ENGINEERING }, -- Arcanite Blacksmith Hammer
+	[2901] = { MINING }, -- Mining Pick
+	[6206] = { MINING }, -- Rock Chipper
+	[259229] = { MINING }, -- Vindael's Spectral Pickaxe
+	[7005] = { SKINNING }, -- Skinning Knife
+	[269716] = { SKINNING }, -- Keen Skinning Knife
+	[4471] = { COOKING }, -- Flint and Tinder
 }
+-- The ones another player makes and can mail to you. The rest bind to you, or
+-- come from a vendor.
+local MAILED_TOOLS = { 6219, 10498, 15846 }
+local WEAPON, FISHING_POLE = 2, 20 -- any weapon of this kind is Fishing's tool
+local FISHING_TOOL = { FISHING }
+
+-- Things you turn into another material by using them, which no recipe says.
+-- Enchanting's essences go both ways: three lesser make a greater, and a
+-- greater makes three lesser. So if you need one, you need the other.
+local ESSENCES = {
+	[10938] = 10939, -- Magic
+	[10998] = 11082, -- Astral
+	[11134] = 11135, -- Mystic
+	[11174] = 11175, -- Nether
+	[16202] = 16203, -- Eternal
+}
+local DEEPROCK_SALT, REFINED_SALT = 8150, 15409 -- made with a Salt Shaker
 
 local index, allScanned
 local profNames, profIcons = {}, {}
@@ -51,6 +84,8 @@ Materialist.STATUS_ICON = {
 	vendor = { path = "Interface\\GossipFrame\\VendorGossipIcon" },
 	keep = { path = WATCH, crop = true },
 	alt = { path = LETTER, crop = true },
+	-- Needed for a quest: the book on the game's own quest windows.
+	quest = { path = "Interface\\QuestFrame\\UI-QuestLog-BookIcon", crop = true },
 	questdone = { path = "Interface\\RaidFrame\\ReadyCheck-NotReady" },
 	questold = { path = "Interface\\RaidFrame\\ReadyCheck-Waiting" },
 }
@@ -62,6 +97,9 @@ function Materialist.IconFor(status, entry)
 	end
 	if not MaterialistDB.settings.markNeeded then
 		return nil
+	end
+	if entry and entry.quests then
+		return Materialist.STATUS_ICON.quest
 	end
 	local key = entry and (entry.k or (entry.need and entry.need[1] and entry.need[1].k))
 	local path = key and profIcons[key] or ANY_PROFESSION
@@ -97,8 +135,10 @@ end
 -- Bag and bank container numbers differ between game versions (bank bags,
 -- bank tabs, reagent bank), so they're taken from the names in
 -- Enum.BagIndex, as AuctionMaster does: anything named "bank" is the bank.
--- The account-wide bank and the keyring are left out.
+-- The account-wide bank and the keyring are left out, and so are the ones
+-- that hold the bank's own tabs or bags rather than what you put in them.
 local bagIndexes, bankIndexes
+local HOLDS_BAGS = { characterbanktab = true, bankbag = true }
 
 function Materialist.Containers()
 	if not bagIndexes then
@@ -106,7 +146,7 @@ function Materialist.Containers()
 		local seen = {}
 		for name, index in pairs(Enum.BagIndex or {}) do
 			local lower = name:lower()
-			if not seen[index] and not lower:find("^account") and not lower:find("^keyring") then
+			if not seen[index] and not HOLDS_BAGS[lower] and not lower:find("^account") and not lower:find("^keyring") then
 				seen[index] = true
 				table.insert(lower:find("bank") and bankIndexes or bagIndexes, index)
 			end
@@ -130,9 +170,12 @@ end
 ----------------------------------------------------------------------------
 local questItems = {} -- item ID -> quest ID it starts (or false), from your bags
 local questText -- every quest in your log, lower case; nil until it's been read
+local questSeen -- the same without its numbers, to tell a new quest from progress on one
 local questVerdicts = {}
 local QUEST_ENTRY = {}
 
+-- Returns whether anything changed that a mark could depend on. Picking up
+-- the next Wolf Fang (3/8 to 4/8) doesn't count.
 function Materialist.ReadQuestLog()
 	if not (C_QuestLog and C_QuestLog.GetNumQuestLogEntries and C_QuestLog.GetInfo) then
 		return
@@ -141,12 +184,13 @@ function Materialist.ReadQuestLog()
 	if not ok or type(n) ~= "number" then
 		return
 	end
-	local parts, quests = {}, {}
+	local parts, quests, ids = {}, {}, {}
 	for i = 1, n do
 		local okInfo, info = pcall(C_QuestLog.GetInfo, i)
 		if okInfo and type(info) == "table" and not info.isHeader and info.questID then
 			local quest = { id = info.questID, title = info.title, index = i }
 			quests[#quests + 1] = quest
+			ids[#ids + 1] = info.questID
 			parts[#parts + 1] = info.title or ""
 			if GetQuestLogQuestText then
 				local okText, description, objectives = pcall(GetQuestLogQuestText, i)
@@ -172,6 +216,9 @@ function Materialist.ReadQuestLog()
 			Materialist.LearnQuestItem(itemID, startsQuest)
 		end
 	end
+	local before = questSeen
+	questSeen = questText:gsub("%d+", "") .. table.concat(ids, ",")
+	return questSeen ~= before
 end
 
 -- Whether the game itself calls something in your bags a quest item.
@@ -182,23 +229,38 @@ end
 function Materialist.ReadQuestItems()
 	questItems = {}
 	questVerdicts = {}
-	if not C_Container.GetContainerItemQuestInfo then
-		return
-	end
 	for _, bag in ipairs((Materialist.Containers())) do
 		for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
-			local ok, quest = pcall(C_Container.GetContainerItemQuestInfo, bag, slot)
-			if ok and quest and (quest.isQuestItem or quest.questID) then
-				local info = C_Container.GetContainerItemInfo(bag, slot)
-				if info and info.itemID then
-					questItems[info.itemID] = quest.questID or false
-					if Materialist.LearnQuestItem then
-						Materialist.LearnQuestItem(info.itemID, quest.questID)
-					end
+			local starts = Materialist.SlotQuest(bag, slot)
+			local info = starts ~= nil and C_Container.GetContainerItemInfo(bag, slot)
+			if info and info.itemID then
+				questItems[info.itemID] = starts
+				if Materialist.LearnQuestItem then
+					Materialist.LearnQuestItem(info.itemID, starts)
 				end
 			end
 		end
 	end
+	-- What's in your bank, as it was at your last visit (Panel.lua notes it).
+	local bank = MaterialistCharDB and MaterialistCharDB.bank
+	for itemID, rec in pairs(bank and bank.items or {}) do
+		if rec.quest ~= nil and questItems[itemID] == nil then
+			questItems[itemID] = rec.quest
+		end
+	end
+end
+
+-- What the game says about a slot's quest: the ID of the quest its item
+-- starts, false for any other quest item, nil for anything else.
+function Materialist.SlotQuest(bag, slot)
+	if not C_Container.GetContainerItemQuestInfo then
+		return nil
+	end
+	local ok, quest = pcall(C_Container.GetContainerItemQuestInfo, bag, slot)
+	if ok and quest and (quest.isQuestItem or quest.questID) then
+		return quest.questID or false
+	end
+	return nil
 end
 
 local function QuestVerdict(itemID)
@@ -230,6 +292,31 @@ local function QuestVerdict(itemID)
 	return verdict or nil
 end
 
+-- Every profession the game says you have, gathering ones too; nil when it
+-- can't say.
+local function MyProfessions()
+	if not (GetProfessions and GetProfessionInfo) then
+		return nil
+	end
+	local list, profs = {}, { GetProfessions() }
+	for i = 1, 8 do
+		if profs[i] then
+			local ok, name, icon, rank, maxRank, _, _, skillLine = pcall(GetProfessionInfo, profs[i])
+			if ok and skillLine then
+				list[#list + 1] = {
+					key = tostring(skillLine),
+					skillLine = skillLine,
+					name = name,
+					icon = icon,
+					rank = rank,
+					maxRank = maxRank,
+				}
+			end
+		end
+	end
+	return list
+end
+
 -- Your crafting professions (gathering ones have nothing to scan), with
 -- whether each has been scanned. Also lists anything scanned that
 -- GetProfessions didn't report, so no saved profession goes missing.
@@ -237,29 +324,14 @@ function Materialist.GetCraftingProfessions()
 	local list, seen = {}, {}
 	local saved = Materialist.Professions()
 	local cap = tonumber(Settings().maxSkill) or 300
-	local known = GetProfessions ~= nil and GetProfessionInfo ~= nil
-	if known then
-		local profs = { GetProfessions() }
-		for i = 1, 8 do
-			local idx = profs[i]
-			if idx then
-				local ok, name, icon, rank, maxRank, _, _, skillLine = pcall(GetProfessionInfo, idx)
-				if ok and skillLine and not GATHERING[skillLine] then
-					local key = tostring(skillLine)
-					local data = saved[key]
-					seen[key] = true
-					list[#list + 1] = {
-						key = key,
-						skillLine = skillLine,
-						name = name,
-						icon = icon,
-						rank = rank,
-						maxRank = maxRank,
-						maxed = rank ~= nil and rank >= cap,
-						scanned = data ~= nil and data.recipes ~= nil,
-					}
-				end
-			end
+	local mine = MyProfessions()
+	for _, p in ipairs(mine or {}) do
+		if not GATHERING[p.skillLine] then
+			local data = saved[p.key]
+			seen[p.key] = true
+			p.maxed = p.rank ~= nil and p.rank >= cap
+			p.scanned = data ~= nil and data.recipes ~= nil
+			list[#list + 1] = p
 		end
 	end
 	for key, data in pairs(saved) do
@@ -278,7 +350,7 @@ function Materialist.GetCraftingProfessions()
 	table.sort(list, function(a, b)
 		return (a.name or "") < (b.name or "")
 	end)
-	return list, known
+	return list, mine ~= nil
 end
 
 local function ItemClass(itemID)
@@ -316,14 +388,68 @@ local function IsMaterial(itemID)
 	return true
 end
 
+-- The entry for a tool one of your professions needs, or nil. A tool counts
+-- for as long as you have the profession, maxed or not: without it in your
+-- bags the recipes can't be made at all.
+local function ToolEntry(itemID)
+	local lines = TOOLS[itemID]
+	if not lines then
+		local classID, subClassID = ItemClass(itemID)
+		if classID ~= WEAPON or subClassID ~= FISHING_POLE then
+			return nil
+		end
+		lines = FISHING_TOOL
+	end
+	local entry = toolEntries[lines]
+	if entry == nil then
+		local names, key = {}, nil
+		for _, line in ipairs(lines) do
+			local k = tostring(line)
+			if profNames[k] then
+				names[#names + 1] = profNames[k]
+				key = key or k
+			end
+		end
+		entry = key and { tool = table.concat(names, " and "), k = key } or false
+		toolEntries[lines] = entry
+	end
+	return entry or nil
+end
+
+-- What the item's binding rules out: bound is true for one that binds when
+-- you pick it up, so it can't be mailed or auctioned; stuck, for one no vendor
+-- buys either.
+local ON_PICKUP = 1
+local binding = {}
+local FREE = {}
+local function Binding(itemID)
+	local b = binding[itemID]
+	if not b then
+		local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+		if not getInfo then
+			return FREE
+		end
+		local ok, name, _, _, _, _, _, _, _, _, _, price, _, _, bind = pcall(getInfo, itemID)
+		if not (ok and name) then
+			return FREE -- the game hasn't loaded it yet
+		end
+		b = { bound = bind == ON_PICKUP }
+		b.stuck = b.bound and (tonumber(price) or 0) == 0
+		binding[itemID] = b
+	end
+	return b
+end
+
 local function ByName(a, b)
 	return (a.n or "") < (b.n or "")
 end
 
--- Whether a recipe can still give a skill-up at this rank. The game says every
--- untrained recipe can, even ones you've long outlevelled, so where it reports
--- the skill a recipe goes grey at, that decides instead -- and it keeps learned
--- recipes current as your skill rises, without waiting for a rescan.
+local GREY = 3 -- a recipe's colour at your skill, as the game numbers them: orange is 0
+
+-- Whether a recipe can still give a skill-up at this rank. On WoW Forever the
+-- game says every recipe can, even ones you've long outlevelled, so where it
+-- reports the skill a recipe goes grey at, that decides instead -- and it keeps
+-- learned recipes current as your skill rises, without waiting for a rescan.
 local function SkillUp(rec, rank)
 	if rec.t and rank then
 		if rank >= rec.t then
@@ -332,6 +458,8 @@ local function SkillUp(rec, rank)
 		if not rec.l then
 			return true
 		end
+	elseif rec.d == GREY then
+		return false -- grey already, with no level given: it never gives any
 	end
 	return rec.s
 end
@@ -366,11 +494,30 @@ local altIndex, altEntries = {}, {}
 local BuildIndex -- defined below; the alt lookups build the index on demand
 
 local function NormRealm(realm)
-	return (realm or ""):gsub("[%s%-]", ""):lower()
+	return ((realm or ""):gsub("[%s%-]", ""):lower())
+end
+
+-- Which of your characters share a mailbox and an auction house: the realm,
+-- or on WoW Forever, which has no realms and gives an empty name, the number
+-- of the rules the character plays under (its auction houses go by that too).
+-- "" when neither is known yet.
+function Materialist.World()
+	local realm = GetNormalizedRealmName and GetNormalizedRealmName() or (GetRealmName and GetRealmName())
+	if type(realm) == "string" and realm ~= "" then
+		return realm
+	end
+	local rules = _G.C_GameRules
+	if rules and rules.GetCurrentGameModeRecordID then
+		local ok, id = pcall(rules.GetCurrentGameModeRecordID)
+		if ok and type(id) == "number" and id > 0 then
+			return tostring(id)
+		end
+	end
+	return ""
 end
 
 local function MyRealm()
-	return NormRealm(GetNormalizedRealmName and GetNormalizedRealmName() or (GetRealmName and GetRealmName()))
+	return NormRealm(Materialist.World())
 end
 
 -- Saved whenever this character has a scanned profession, even with nothing
@@ -395,11 +542,16 @@ local function SaveSummary()
 			items[itemID] = (e.need and "n" or "k") .. (list[1].p or "")
 		end
 	end
-	for itemID, line in pairs(TOOLS) do
-		local key = tostring(line)
-		if profNames[key] then
-			items[itemID] = "n" .. profNames[key]
+	-- Tools this character still has to get.
+	local count = C_Item and C_Item.GetItemCount or GetItemCount
+	for _, itemID in ipairs(MAILED_TOOLS) do
+		local tool = ToolEntry(itemID)
+		if tool then
 			any = true
+			local ok, have = pcall(count, itemID, true) -- in the bank too
+			if not (ok and tonumber(have) and have > 0) then
+				items[itemID] = "n" .. tool.tool
+			end
 		end
 	end
 	if any then
@@ -422,7 +574,9 @@ local function SaveSummary()
 end
 
 -- Whether this character can mail one saved with this realm and faction:
--- the same faction, on the same or a connected realm.
+-- the same faction, on the same or a connected realm. Up to 1.15.0 characters
+-- on WoW Forever were saved without a realm; those count until they log in
+-- again.
 local function Mailable()
 	local myRealm, myFaction = MyRealm(), UnitFactionGroup("player")
 	local connected = {}
@@ -432,7 +586,8 @@ local function Mailable()
 		end
 	end
 	return function(c)
-		return c.faction == myFaction and (c.realm == myRealm or connected[c.realm] == true)
+		local realm = c.realm or ""
+		return c.faction == myFaction and (realm == "" or realm == myRealm or connected[realm] == true)
 	end
 end
 
@@ -565,11 +720,13 @@ end
 -- Every character Materialist has seen except this one, for the Options list.
 function Materialist.GetAlts()
 	local me = UnitGUID and UnitGUID("player")
+	local reachable = Mailable()
 	local list = {}
 	for guid, alt in pairs(MaterialistDB.alts) do
 		if guid ~= me then
 			list[#list + 1] = {
 				guid = guid,
+				reachable = reachable(alt),
 				name = alt.name,
 				named = alt.named,
 				realm = alt.realm,
@@ -602,25 +759,18 @@ end
 
 -- A profession you've unlearned: its saved recipes would go on deciding
 -- verdicts, and the window would offer to open it. Only once the game lists
--- at least one profession, so a login that hasn't loaded them yet can't wipe
--- your scans (AuctionMaster prunes the same way). On Forever the list
+-- at least one profession, and not just after login, so a list that hasn't
+-- loaded or is still half loaded can't wipe your scans. On Forever the list
 -- includes First Aid.
+local SETTLED = 10 -- seconds after login
 local function ForgetUnlearned()
-	if not (GetProfessions and GetProfessionInfo) then
+	local mine = MyProfessions()
+	if not mine or #mine == 0 or GetTime() - (Materialist.loginAt or -math.huge) < SETTLED then
 		return
 	end
-	local profs, current, any = { GetProfessions() }, {}, false
-	for i = 1, 8 do
-		if profs[i] then
-			local ok, _, _, _, _, _, _, skillLine = pcall(GetProfessionInfo, profs[i])
-			if ok and skillLine then
-				current[tostring(skillLine)] = true
-				any = true
-			end
-		end
-	end
-	if not any then
-		return
+	local current = {}
+	for _, p in ipairs(mine) do
+		current[p.key] = true
 	end
 	local saved, left = Materialist.Professions(), false
 	for key in pairs(saved) do
@@ -645,10 +795,13 @@ function BuildIndex()
 	local ranks = {}
 	allScanned = known and #crafting > 0
 	profNames, profIcons, toolEntries = {}, {}, {}
+	for _, p in ipairs(MyProfessions() or {}) do
+		profNames[p.key], profIcons[p.key] = p.name, p.icon
+	end
 	for _, p in ipairs(crafting) do
 		ranks[p.key] = p.rank
-		profNames[p.key] = p.name
-		profIcons[p.key] = p.icon
+		profNames[p.key] = profNames[p.key] or p.name
+		profIcons[p.key] = profIcons[p.key] or p.icon
 		if not p.scanned then
 			allScanned = false
 		end
@@ -656,6 +809,10 @@ function BuildIndex()
 
 	index = {}
 	local producers = {} -- item ID -> recipes you know (or would count) that make it
+	local function Makes(itemID, maker)
+		producers[itemID] = producers[itemID] or {}
+		table.insert(producers[itemID], maker)
+	end
 	for profKey, prof in pairs(Materialist.Professions()) do
 		if prof.recipes then
 			local rank = ranks[profKey] or prof.skill
@@ -670,12 +827,7 @@ function BuildIndex()
 					)
 				local canSkillUp = SkillUp(rec, rank)
 				if rec.o and (rec.l or not untrainedOff) then
-					local makers = producers[rec.o]
-					if not makers then
-						makers = {}
-						producers[rec.o] = makers
-					end
-					makers[#makers + 1] = { rec = rec, p = prof.name, k = profKey }
+					Makes(rec.o, { r = rec.r, l = rec.l, n = rec.n, p = prof.name, k = profKey })
 				end
 				for _, itemID in ipairs(rec.r) do
 					local e = index[itemID]
@@ -701,6 +853,11 @@ function BuildIndex()
 			end
 		end
 	end
+	for lesser, greater in pairs(ESSENCES) do
+		Makes(greater, { r = { lesser }, l = true, turns = greater })
+		Makes(lesser, { r = { greater }, l = true, turns = lesser })
+	end
+	Makes(REFINED_SALT, { r = { DEEPROCK_SALT }, l = true, turns = REFINED_SALT })
 	-- Intermediates: a recipe that makes something you need passes that need
 	-- on to its own ingredients, even when making it gives no skill-up itself
 	-- (Mageweave Cloth -> Bolt of Mageweave -> Tuxedo Pants). Ingredients of a
@@ -714,20 +871,30 @@ function BuildIndex()
 			if want then
 				local why = e[want][1]
 				for _, m in ipairs(makers) do
-					local key = (want == "need" and m.rec.l) and "need" or "keep"
+					local key = (want == "need" and m.l) and "need" or "keep"
 					local tag = output .. key
-					for _, itemID in ipairs(m.rec.r) do
+					for _, itemID in ipairs(m.r) do
 						local ie = index[itemID]
 						if not ie then
 							ie = {}
 							index[itemID] = ie
 						end
-						ie.used = true
 						ie.via = ie.via or {}
-						if not ie.via[tag] then
+						-- Something you turn into another thing adds a reason only
+						-- if there's none yet: essences turn into each other, so
+						-- the two would go on giving each other reasons.
+						local enough = m.turns and (ie.need or ie[key])
+						if not (ie.via[tag] or enough) then
 							ie.via[tag] = true
+							ie.used = true
 							ie[key] = ie[key] or {}
-							table.insert(ie[key], { p = m.p, n = m.rec.n, k = m.k, via = why.via or why.n })
+							table.insert(ie[key], {
+								p = m.p or why.p,
+								n = m.n,
+								k = m.k or why.k,
+								turns = m.turns,
+								via = why.via or why.n,
+							})
 							added = true
 						end
 					end
@@ -770,36 +937,49 @@ function Materialist.GetItemStatus(itemID)
 	if not index then
 		BuildIndex()
 	end
-	-- A tool counts for as long as you have the profession, maxed or not:
-	-- without it in your bags the recipes can't be made at all.
-	local toolFor = TOOLS[itemID] and tostring(TOOLS[itemID])
-	if toolFor and profNames[toolFor] then
-		local tool = toolEntries[toolFor]
-		if not tool then
-			tool = { tool = profNames[toolFor], k = toolFor }
-			toolEntries[toolFor] = tool
-		end
+	local tool = ToolEntry(itemID)
+	if tool then
 		return "needed", tool
 	end
 	local s = Settings()
-	if s.ignoreNonMaterials and not IsMaterial(itemID) then
+	local material = not s.ignoreNonMaterials or IsMaterial(itemID)
+	local e = material and index[itemID] or nil
+	if e and e.need then
+		return "needed", e
+	end
+	-- Quests ask for all sorts, weapons and potions too, so this comes before
+	-- anything about materials. What the game itself calls a quest item needs
+	-- no mark while its quest is in your log.
+	local wanted = questItems[itemID] == nil and Materialist.QuestWants and Materialist.QuestWants(itemID)
+	if wanted then
+		return "needed", wanted
+	end
+	if not material then
 		return nil
 	end
-	local e = index[itemID]
+	if e and e.keep then
+		return "keep", e
+	end
+	local status
 	if e then
-		if e.need then
-			return "needed", e
-		elseif e.keep then
-			return "keep", e
-		elseif e.unclear or not e.used then
-			return WithAlts(itemID, nil, e)
-		end
-		return WithAlts(itemID, "safe", e)
+		status = not e.unclear and e.used and "safe" or nil
+	elseif s.flagUnused and allScanned and ItemClass(itemID) == TRADE_GOODS then
+		status = "unused"
 	end
-	if s.flagUnused and allScanned and ItemClass(itemID) == TRADE_GOODS then
-		return WithAlts(itemID, "unused")
+	local binds = Binding(itemID)
+	if not binds.bound then
+		return WithAlts(itemID, status, e)
+	elseif binds.stuck then
+		return nil -- there's no way to sell it, so nothing to say
 	end
-	return WithAlts(itemID, nil)
+	return status, e
+end
+
+-- For a mark, a tooltip or a Sell button: whether the item is one to hold on
+-- to, so it's never sold.
+local HOLD = { needed = true, keep = true, alt = true }
+function Materialist.IsKept(itemID)
+	return HOLD[(Materialist.GetItemStatus(itemID))] == true
 end
 
 function Materialist.IsHidden(itemID)
@@ -823,6 +1003,216 @@ function Materialist.CountStatuses()
 		end
 	end
 	return counts
+end
+
+----------------------------------------------------------------------------
+-- Skill-ups: the recipes you know that still give them, and how many of each
+-- you could make from your bags and bank. What you'd make on the way counts
+-- as well: bolts from cloth, or a greater essence from three lesser ones.
+----------------------------------------------------------------------------
+-- You can make one of these, then it's ten minutes to four days before the
+-- next. From the game's own SpellCooldowns table: asked directly, it can leave
+-- out the ones that share a cooldown, as the transmutes do.
+local COOLDOWN = {}
+for _, recipeID in ipairs({
+	11479, -- Transmute: Iron to Gold
+	11480, -- Transmute: Mithril to Truesilver
+	17187, -- Transmute: Arcanite
+	17559, 17560, 17561, 17562, 17563, 17564, 17565, 17566, -- the elemental transmutes
+	25146, -- Transmute: Elemental Fire
+	1317279, -- Transmute: Legionite
+	18560, -- Mooncloth
+	22430, -- Refined Scale of Onyxia
+}) do
+	COOLDOWN[recipeID] = true
+end
+
+local function HasCooldown(recipeID)
+	local wait = GetSpellBaseCooldown and tonumber((GetSpellBaseCooldown(recipeID))) or 0
+	return COOLDOWN[recipeID] or wait > 0
+end
+
+-- What you have of everything, and how much of that is in the bank.
+local function Stock()
+	local counts, inBank = CountBags() or {}, {}
+	local bank = Settings().includeBank and MaterialistCharDB.bank
+	for itemID, rec in pairs(bank and bank.items or {}) do
+		inBank[itemID] = rec.c
+		counts[itemID] = (counts[itemID] or 0) + rec.c
+	end
+	return counts, inBank
+end
+
+-- Item ID -> the ways you have of making it: { r =, q =, makes = }.
+local function PartMakers()
+	local makers = {}
+	local function Add(itemID, recipeID, reagents, counts, makes)
+		makers[itemID] = makers[itemID] or {}
+		table.insert(makers[itemID], { id = recipeID, r = reagents, q = counts, makes = makes })
+	end
+	for _, prof in pairs(Materialist.Professions()) do
+		for recipeID, rec in pairs(prof.recipes or {}) do
+			if rec.l and rec.o and rec.q and not HasCooldown(recipeID) then
+				Add(rec.o, recipeID, rec.r, rec.q, rec.oq or 1)
+			end
+		end
+	end
+	for lesser, greater in pairs(ESSENCES) do
+		Add(greater, 0, { lesser }, { [lesser] = 3 }, 1)
+		Add(lesser, 0, { greater }, { [greater] = 1 }, 3)
+	end
+	for _, list in pairs(makers) do
+		table.sort(list, function(a, b)
+			return a.id < b.id
+		end)
+	end
+	return makers
+end
+
+local function Copy(t)
+	local copy = {}
+	for k, v in pairs(t) do
+		copy[k] = v
+	end
+	return copy
+end
+
+-- Takes n of an item from what you have, making whatever's short; plan.made
+-- collects what that was. False, with the plan as it was, when it can't.
+local function Take(plan, itemID, n, depth)
+	local have = plan.stock[itemID] or 0
+	local short = n - (have - (plan.used[itemID] or 0))
+	if short <= 0 then
+		plan.used[itemID] = (plan.used[itemID] or 0) + n
+		return true
+	end
+	if depth == 0 then
+		return false
+	end
+	for _, m in ipairs(plan.makers[itemID] or {}) do
+		local crafts = math.ceil(short / m.makes)
+		local used, made = Copy(plan.used), Copy(plan.made)
+		plan.used[itemID] = have
+		local ok = true
+		for _, part in ipairs(m.r) do
+			ok = ok and Take(plan, part, crafts * (m.q[part] or 1), depth - 1)
+		end
+		if ok then
+			plan.made[itemID] = (plan.made[itemID] or 0) + crafts * m.makes
+			plan.used[itemID] = plan.used[itemID] - (crafts * m.makes - short) -- what's left over
+			return true
+		end
+		plan.used, plan.made = used, made
+	end
+	return false
+end
+
+local DEEPEST = 3 -- parts made from parts made from parts
+local function NewPlan(stock, makers)
+	return { stock = stock, makers = makers, used = {}, made = {} }
+end
+
+-- How many of a recipe you could make, up to most, and what you'd have to
+-- make first for that many.
+local function HowMany(rec, stock, makers, most)
+	local function Try(n)
+		local plan = NewPlan(stock, makers)
+		for _, itemID in ipairs(rec.r) do
+			if not Take(plan, itemID, n * (rec.q[itemID] or 1), DEEPEST) then
+				return nil
+			end
+		end
+		return plan.made
+	end
+	local yes, no, first = 0, 1, nil
+	while no <= most do
+		local made = Try(no)
+		if not made then
+			break
+		end
+		yes, no, first = no, no * 2, made
+	end
+	no = math.min(no, most + 1)
+	while no - yes > 1 do
+		local n = math.floor((yes + no) / 2)
+		local made = Try(n)
+		if made then
+			yes, first = n, made
+		else
+			no = n
+		end
+	end
+	return yes, first
+end
+
+-- The reagents you can't come up with for even one.
+local function MissingFor(rec, stock, makers)
+	local plan, missing = NewPlan(stock, makers), {}
+	for _, itemID in ipairs(rec.r) do
+		if not Take(plan, itemID, rec.q[itemID] or 1, DEEPEST) then
+			missing[#missing + 1] = itemID
+		end
+	end
+	return missing
+end
+
+-- Returns the list, the ones you can make first, then orange before yellow
+-- before green, and what's behind a gap in it: full, professions that need
+-- their next rank trained before anything counts, and old, whether there are
+-- recipes last scanned by a version that didn't save how much they take.
+function Materialist.GetSkillUps()
+	local list, full, old = {}, {}, false
+	local saved = Materialist.Professions()
+	local stock, inBank = Stock()
+	local makers = PartMakers()
+	for _, p in ipairs((Materialist.GetCraftingProfessions())) do
+		local recipes = p.scanned and not p.maxed and saved[p.key].recipes or {}
+		if p.scanned and not p.maxed and p.rank and p.maxRank and p.rank >= p.maxRank then
+			full[#full + 1] = p.name
+			recipes = {}
+		end
+		for recipeID, rec in pairs(recipes) do
+			if rec.l and SkillUp(rec, p.rank) then
+				if rec.q then
+					local waits = HasCooldown(recipeID)
+					local can, first = HowMany(rec, stock, makers, waits and 1 or 999)
+					list[#list + 1] = {
+						n = rec.n or "?",
+						p = p.name,
+						icon = p.icon,
+						rank = p.rank,
+						d = rec.d,
+						t = rec.t,
+						o = rec.o,
+						r = rec.r,
+						q = rec.q,
+						can = can,
+						first = first,
+						waits = waits,
+						missing = can == 0 and MissingFor(rec, stock, makers) or nil,
+						stock = stock,
+						inBank = inBank,
+					}
+				else
+					old = true
+				end
+			end
+		end
+	end
+	table.sort(list, function(a, b)
+		local da, db = a.d or GREY, b.d or GREY -- the game doesn't always give a colour
+		if (a.can > 0) ~= (b.can > 0) then
+			return a.can > 0
+		elseif da ~= db then
+			return da < db
+		elseif a.can ~= b.can then
+			return a.can > b.can
+		elseif a.missing and #a.missing ~= #b.missing then
+			return #a.missing < #b.missing
+		end
+		return a.n < b.n
+	end)
+	return list, full, old
 end
 
 -- Categories of a profession's untrained recipes that could give skill-ups,

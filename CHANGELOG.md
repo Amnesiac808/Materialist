@@ -1,3 +1,23 @@
+## 1.16.0
+
+- The Professions tab lists the recipes that still give skill-ups, in the game's orange, yellow and green, and says how many of each you could make right now from your bags and bank. Bolts you'd make from cloth and essences you'd combine count too. For the rest it says what you're short of. Hover a recipe to see everything it takes, what you have, and the skill where it goes grey.
+- Anything a quest in your log asks for, such as cloth, leather, ore or a potion, shows as Needed with a book icon until you've handed the quest in. It gets no Sell button and isn't mailed to your other characters, and its tooltip says how many the quest wants. A clam or other container that a quest wants handed in is left shut.
+- More tools count as Needed for as long as you have the profession: blacksmith hammers, mining picks, skinning knives, fishing poles, Flint and Tinder, the Salt Shaker and the Alchemist's Stone.
+- Lesser and greater essences count for each other, as three lesser ones make a greater one and back. If a recipe needs one of them, neither is marked Sell. The same goes for Deeprock Salt and Refined Deeprock Salt.
+- Items that are soulbound as soon as you pick them up are never marked Mail, and they get no mark at all when no vendor buys them either.
+- At the mailbox, when more characters have items waiting than there's room for, a button such as "2 more" lists the rest.
+- Ctrl-click a row in the list to try the item on.
+- On WoW Forever, your characters and saved auction prices are now kept apart by the rules you play under, as characters under different rules can't mail each other or share an auction house. Characters you can't mail from here say so in Options.
+- Quest items in your bank keep their marks when you're away from the bank.
+- Something you hand in for a quest that can be repeated is no longer marked Done, even when the quest list didn't know it can be.
+- Less work for your computer: finding your bag slots is spread out, so it can't cause a hitch with lots of addons loaded, Materialist no longer reads every recipe in full again after each craft, and quest progress no longer redraws every bag.
+- Materialist asks its questions in a small window of its own. It used the game's pop-ups before, and an addon using those can stop the game's own, such as Logout, from working.
+- Bank moves, mails and sales that stop early say why. A mail counts only what the game really attached.
+- Fixed the window moving when you change its size in Options, its X not always working in combat, and /mats not closing it while nothing was scanned.
+- Fixed materials being kept for the odd recipe that never gives a skill-up, and Season of Discovery recipes counting on clients that aren't in English.
+- The quest list is up to date as of 25 December 2026.
+- No new files this time, so /reload is enough after updating.
+
 ## 1.15.0
 
 - Item tooltips name the quests an item is for, with each quest's number, and say where you are with it: in your log and how many you have, ready to hand in, repeatable, finished, or not started and who gives it. It also says when a quest is only for the other side or another class. For cloth, ore and other things lots of quests ask for, only the quests in your log are shown. Untick Show which quests an item is for, in Options under Bags and tooltips, to leave the lines out.

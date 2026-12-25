@@ -66,12 +66,13 @@ function Materialist.SellStacks(itemID)
 	return stacks, count, count * Materialist.VendorPrice(itemID)
 end
 
-local function Finish(stopped)
+-- why: what stopped it, if anything did.
+local function Finish(why)
 	selling = false
 	wipe(queue)
 	wipe(queued)
-	if stopped then
-		Say(("stopped after %d stack%s: the vendor closed."):format(soldStacks, soldStacks == 1 and "" or "s"))
+	if why then
+		Say(("stopped after %d stack%s: %s."):format(soldStacks, soldStacks == 1 and "" or "s", why))
 	elseif soldStacks > 0 then
 		Say(("sold %d stack%s for %s."):format(soldStacks, soldStacks == 1 and "" or "s", Materialist.CoinText(soldCopper)))
 	end
@@ -82,13 +83,16 @@ end
 local function Step()
 	local stack = table.remove(queue, 1)
 	if not stack then
-		Finish(false)
+		Finish()
 		return
 	end
 	queued[stack.bag .. ":" .. stack.slot] = nil
 	-- Checked before every stack, for the reason AtVendor gives.
-	if not Materialist.AtVendor() or CursorHasItem() then
-		Finish(true)
+	if not Materialist.AtVendor() then
+		Finish("the vendor closed")
+		return
+	elseif CursorHasItem() then
+		Finish("you picked up an item")
 		return
 	end
 	local info = C_Container.GetContainerItemInfo(stack.bag, stack.slot)
@@ -106,9 +110,13 @@ function Materialist:SellItem(itemID)
 		Say("talk to a vendor first.")
 		return
 	end
-	if Materialist.SellBlocked(itemID) then
-		local name = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(itemID)
-		Say(("the auction house pays more for %s, so it wasn't sold."):format(name or ("item " .. itemID)))
+	-- The row may have been drawn before you took a quest that wants it, or
+	-- before its AH price was known.
+	local kept = Materialist.IsKept(itemID)
+	if kept or Materialist.SellBlocked(itemID) then
+		local name = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(itemID) or ("item " .. itemID)
+		Say(kept and ("%s is one to keep now, so it wasn't sold."):format(name)
+			or ("the auction house pays more for %s, so it wasn't sold."):format(name))
 		return
 	end
 	for _, stack in ipairs((Materialist.SellStacks(itemID))) do
@@ -156,29 +164,21 @@ function Materialist:SellAll(itemIDs)
 	if stacks == 0 then
 		return
 	end
-	if stacks <= BUYBACK or not (StaticPopupDialogs and StaticPopup_Show) then
+	if stacks <= BUYBACK then
 		SellEach(itemIDs)
 		return
 	end
-	StaticPopupDialogs.MATERIALIST_SELL_ALL = StaticPopupDialogs.MATERIALIST_SELL_ALL
-		or {
-			text = "%s",
-			button1 = "Sell",
-			button2 = _G.CANCEL or "Cancel",
-			OnAccept = function(_, data)
-				SellEach(data)
-			end,
-			timeout = 0,
-			whileDead = false,
-			hideOnEscape = true,
-			preferredIndex = 3,
-		}
-	local text = ("Sell %d stacks of %d item%s for %s?\n\nThe vendor's Buyback tab only keeps your last %d."):format(
-		stacks,
-		#itemIDs,
-		#itemIDs == 1 and "" or "s",
-		Materialist.CoinText(copper),
-		BUYBACK
-	)
-	StaticPopup_Show("MATERIALIST_SELL_ALL", text, nil, itemIDs)
+	Materialist.Ask({
+		text = ("Sell %d stacks of %d item%s for %s?\n\nThe vendor's Buyback tab only keeps your last %d."):format(
+			stacks,
+			#itemIDs,
+			#itemIDs == 1 and "" or "s",
+			Materialist.CoinText(copper),
+			BUYBACK
+		),
+		yes = "Sell",
+		onYes = function()
+			SellEach(itemIDs)
+		end,
+	})
 end

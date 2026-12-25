@@ -265,10 +265,17 @@ end
 local BANK_EVENTS = { BANKFRAME_OPENED = true, BANKFRAME_CLOSED = true, PLAYERBANKSLOTS_CHANGED = true }
 local QUEST_EVENTS = { QUEST_LOG_UPDATE = true, QUEST_ACCEPTED = true, QUEST_TURNED_IN = true, QUEST_REMOVED = true }
 
--- QUEST_LOG_UPDATE fires on every objective tick; one read per burst.
+-- QUEST_LOG_UPDATE fires on every objective tick, and at other times with
+-- nothing new: one read per burst, and nothing is redrawn unless your quests
+-- changed. Handing one in always counts, as that can finish a quest that
+-- never was in your log.
+local questsMoved = false
 local ReadQuestsSoon = Debounced(1, function()
-	Materialist.ReadQuestLog()
-	Materialist:RefreshAll()
+	local changed = Materialist.ReadQuestLog() or questsMoved
+	questsMoved = false
+	if changed then
+		Materialist:RefreshAll()
+	end
 end)
 
 -- The bank's contents arrive a moment after it opens, so it's read again
@@ -289,7 +296,11 @@ Materialist:SetScript("OnEvent", function(self, event, ...)
 		end
 	end
 	if event == "PLAYER_LOGIN" then
+		Materialist.loginAt = GetTime()
 		Materialist.EnsureDB()
+		if Materialist.PruneLearned then
+			Materialist.PruneLearned()
+		end
 		-- Registering an event this client doesn't have errors, so each is
 		-- tried on its own.
 		local events = { "BAG_UPDATE_DELAYED", "SKILL_LINES_CHANGED", "QUEST_PROGRESS", LEFT }
@@ -354,6 +365,7 @@ Materialist:SetScript("OnEvent", function(self, event, ...)
 		Materialist:SnapshotBank()
 		Materialist:RefreshListPanel()
 	elseif QUEST_EVENTS[event] then
+		questsMoved = questsMoved or event ~= "QUEST_LOG_UPDATE"
 		ReadQuestsSoon()
 	elseif event == "QUEST_PROGRESS" then
 		if Materialist.LearnFromHandIn then
@@ -444,10 +456,10 @@ SlashCmdList["MATERIALIST"] = function(msg)
 		if n and n >= 0 then
 			settings.keepHorizon = n
 			Materialist:SettingsChanged()
-			Say(n == 0 and "untrained recipes keep materials however far off they are."
-				or ("untrained recipes keep materials only if they go grey within %d points of your skill."):format(n))
+			Say(n == 0 and "recipes you haven't learned keep their materials, however far off they are."
+				or ("recipes you haven't learned keep their materials only if they go grey within %d points of your skill."):format(n))
 		else
-			Say("usage /materialist horizon <points>  (0 = no limit)")
+			Say("type /materialist horizon and a number of skill points, such as 100. 0 means no limit.")
 		end
 	elseif cmd == "color" or cmd == "keepcolor" then
 		local target = cmd == "color" and settings.color or settings.keepColor
@@ -460,7 +472,7 @@ SlashCmdList["MATERIALIST"] = function(msg)
 			Materialist:RefreshAll()
 			Say("color updated.")
 		else
-			Say(("usage /materialist %s <r> <g> <b> [alpha]  (each 0-1)"):format(cmd))
+			Say(("type /materialist %s and three numbers from 0 to 1 for red, green and blue, such as 1 0.3 0.8. A fourth sets how solid it is."):format(cmd))
 		end
 	elseif cmd == "skin" then
 		local Skin = Materialist.Skin
@@ -492,29 +504,33 @@ end
 
 function Materialist:PrintStatus()
 	local s = MaterialistDB.settings
-	Say(
-		("marks=%s tooltip=%s untrained=%s ignoreNonMaterials=%s unused=%s ignoreMaxed=%s (at %s)"):format(
-			tostring(s.enabled),
-			tostring(s.tooltipHint),
-			tostring(s.includeUntrained),
-			tostring(s.ignoreNonMaterials),
-			tostring(s.flagUnused),
-			tostring(s.disableAtMax),
-			tostring(s.maxSkill)
-		)
-	)
+	local function OnOff(value)
+		return value and "on" or "off"
+	end
+	local getVersion = C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
+	Say(("version %s."):format(getVersion and getVersion("Materialist", "Version") or "not known"))
 	print(
-		("  Bag slots found: %d (open your bags if 0)  Tooltip hook: %s"):format(
+		("  Bag icons: %s, on %d bag slots%s. Tooltip lines: %s%s."):format(
+			OnOff(s.enabled),
 			Materialist.BagButtonCount(),
-			tostring(Materialist.tooltipHooked)
+			Materialist.BagButtonCount() == 0 and " (open your bags once)" or "",
+			OnOff(s.tooltipHint),
+			Materialist.tooltipHooked and "" or " (but this game's tooltips can't be read)"
 		)
 	)
 	print(
-		("  At the auction house: %s (event %s)  Vendor flags: %s  AH prices from: %s"):format(
+		("  Recipes you haven't learned count: %s. Potions, gear and other non-materials ignored: %s. Unused trade goods pointed out: %s."):format(
+			OnOff(s.includeUntrained),
+			OnOff(s.ignoreNonMaterials),
+			OnOff(s.flagUnused)
+		)
+	)
+	print(("  Professions ignored at max skill: %s (%s)."):format(OnOff(s.disableAtMax), tostring(s.maxSkill)))
+	print(
+		("  At the auction house: %s. Items a vendor pays more for pointed out: %s. Auction prices from: %s."):format(
 			Materialist.IsAHOpen() and "yes" or "no",
-			tostring(Materialist.ahOpen),
-			tostring(s.markVendor),
-			tostring(s.ahSource)
+			OnOff(s.markVendor),
+			Materialist.AHSourceLabel(s.ahSource)
 		)
 	)
 	print("  " .. (Materialist.QuestListInfo and Materialist.QuestListInfo() or "quest list: not loaded, restart WoW"):gsub("^%l", string.upper))
@@ -531,7 +547,7 @@ function Materialist:PrintStatus()
 				end
 			end
 			print(
-				("  %s: skill %s/%s, %d learned and %d untrained recipes"):format(
+				("  %s: skill %s/%s, %d recipes learned and %d not learned yet"):format(
 					prof.name or "?",
 					tostring(prof.skill),
 					tostring(prof.maxSkill),

@@ -8,6 +8,8 @@
 --
 -- Saved per realm and faction, newest only:
 --   MaterialistDB.ahPrices["Realm-Faction"][key] = { p = copper, at = time() }
+-- WoW Forever has no realms: there, Realm is the number of the rules you play
+-- under (Materialist.World), as each set of rules has auction houses of its own.
 -- p is per item, and 0 when the AH had none listed. key is the item ID, with
 -- ":l<item level>" added for gear, which the AH lists per item level.
 
@@ -116,12 +118,18 @@ function Materialist.PriceKey(itemID, link)
 end
 
 local function House()
-	local realm = (GetNormalizedRealmName and GetNormalizedRealmName()) or (GetRealmName and GetRealmName()) or ""
-	local key = realm .. "-" .. (UnitFactionGroup("player") or "")
-	local house = MaterialistDB.ahPrices[key]
+	local all, world = MaterialistDB.ahPrices, Materialist.World()
+	local side = "-" .. (UnitFactionGroup("player") or "")
+	local key = world .. side
+	local house = all[key]
 	if not house then
-		house = {}
-		MaterialistDB.ahPrices[key] = house
+		-- Up to 1.15.0 the realm was left empty on WoW Forever. Those prices
+		-- go to the first character that asks.
+		house = all[side] or {}
+		all[key] = house
+		if world ~= "" then
+			all[side] = nil
+		end
 	end
 	return house
 end
@@ -254,12 +262,15 @@ end
 
 -- For an item you could sell (status nil, "safe" or "unused"): what it
 -- fetches at a vendor and on the AH, when the vendor pays more than the AH
--- does after its cut. nil otherwise.
+-- does after its cut. nil otherwise. Quest items never: with no status, one
+-- of those is for a quest you have now.
 function Materialist.VendorVerdict(itemID, link, status)
 	if not (itemID and MaterialistDB and S().markVendor) then
 		return nil
 	end
 	if status ~= nil and not SELLABLE[status] then
+		return nil
+	elseif status == nil and Materialist.IsQuestItem(itemID) then
 		return nil
 	end
 	local vendor = Materialist.VendorPrice(itemID)

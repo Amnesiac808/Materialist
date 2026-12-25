@@ -341,12 +341,15 @@ local function RepaintAll()
 	end
 end
 
+local adopted = 0 -- slot buttons found so far
+
 local function Adopt(button)
 	local icon = IconOf(button)
 	if not icon then
 		return
 	end
 	known[button] = icon
+	adopted = adopted + 1
 	hooksecurefunc(icon, "SetTexture", function()
 		PaintButton(button)
 	end)
@@ -367,25 +370,63 @@ local function Consider(f)
 	end
 end
 
-local function Sweep()
-	if not EnumerateFrames then
-		return
+-- Finding the slot buttons means looking at every frame there is, tens of
+-- thousands with a lot of addons. So a sweep does a part of them at a time,
+-- one part each time the game draws, and never shows as a hitch.
+local PART = 2000
+local sweepAt -- the frame a sweep has got to; nil when none is running
+local sweptBefore -- how many buttons were known when it started
+
+-- Sweeps that find nothing come further and further apart, from MIN_GAP
+-- seconds up to MAX_GAP. One that finds a button starts over, as more may be
+-- on their way.
+local MIN_GAP, MAX_GAP = 5, 300
+local lastSweep, gap = -math.huge, MIN_GAP
+
+local function SweepPart(all)
+	local f, n = nil, 0
+	if sweepAt then
+		f = EnumerateFrames(sweepAt)
+	else
+		f = EnumerateFrames()
 	end
-	local f = EnumerateFrames()
 	while f do
 		pcall(Consider, f)
+		n = n + 1
+		if n >= PART and not all then
+			sweepAt = f
+			C_Timer.After(0, function()
+				SweepPart()
+			end)
+			return
+		end
 		f = EnumerateFrames(f)
+	end
+	sweepAt = nil
+	gap = adopted > sweptBefore and MIN_GAP or math.min(gap * 2, MAX_GAP)
+end
+
+-- all: in one go, for /mats refresh, which says how many it found.
+local function Sweep(all)
+	if not EnumerateFrames or (sweepAt and not all) then
+		return
+	end
+	lastSweep = GetTime()
+	sweepAt, sweptBefore = nil, adopted
+	SweepPart(all)
+end
+
+local function SweepIfDue(minGap)
+	if GetTime() - lastSweep >= minGap then
+		Sweep()
 	end
 end
 
--- Walking every frame takes a few milliseconds, so it only happens when new
--- slot buttons are likely: bags opening, or now and then on bag changes.
-local lastSweep = -math.huge
-local function SweepIfDue(minGap)
-	local now = GetTime()
-	if now - lastSweep >= minGap then
-		lastSweep = now
-		Sweep()
+-- On a bag change, or when our own data changed. Bags opening is when new
+-- buttons really turn up, and that has a sweep of its own.
+local function SweepNowAndThen()
+	if not InCombatLockdown() then
+		SweepIfDue(gap)
 	end
 end
 
@@ -467,11 +508,7 @@ function RepaintSoon()
 end
 
 function Materialist.BagButtonCount()
-	local n = 0
-	for _ in pairs(known) do
-		n = n + 1
-	end
-	return n
+	return adopted
 end
 
 ----------------------------------------------------------------------------
@@ -493,13 +530,23 @@ local VERDICT = {
 }
 local MAX_REASONS = 3
 
+-- What an item becomes when you use it (three lesser essences make a
+-- greater, say): its name, once the game has loaded it.
+local function TurnsInto(itemID)
+	local name = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(itemID)
+	if not name and C_Item and C_Item.RequestLoadItemDataByID then
+		pcall(C_Item.RequestLoadItemDataByID, itemID)
+	end
+	return "turns into " .. (name or "another material")
+end
+
 local function AddReasons(tooltip, refs, withCategory)
 	if not refs then
 		return
 	end
 	for i = 1, math.min(#refs, MAX_REASONS) do
 		local ref = refs[i]
-		local text = ("    %s: %s"):format(ref.p or "?", ref.n or "?")
+		local text = ("    %s: %s"):format(ref.p or "?", ref.turns and TurnsInto(ref.turns) or ref.n or "?")
 		if ref.via then
 			text = text .. ", for " .. ref.via
 		elseif withCategory then
@@ -534,6 +581,31 @@ local function AddAlts(tooltip, alts, prefix)
 	end
 end
 
+-- An item quests in your log ask for. The quest lines further down name the
+-- quests, so they're only named here when those lines are off.
+local function AddQuestNeed(tooltip, quests, icon, r, g, b)
+	local first = quests[1]
+	tooltip:AddLine(
+		("%sMaterialist: Needed (%s)"):format(
+			icon,
+			#quests > 1 and ("%d quests in your log want it"):format(#quests)
+				or first.need and ("a quest in your log wants %d"):format(first.need)
+				or "a quest in your log wants it"
+		),
+		r,
+		g,
+		b
+	)
+	if MaterialistDB.settings.tooltipQuests then
+		return
+	end
+	for i = 1, math.min(#quests, MAX_REASONS) do
+		local quest = quests[i]
+		local need = #quests > 1 and quest.need and (" (%d)"):format(quest.need) or ""
+		tooltip:AddLine(("    %s%s"):format(quest.title or ("Quest %d"):format(quest.id), need), 0.7, 0.7, 0.7)
+	end
+end
+
 local function AddVerdictLines(tooltip, itemID, status, entry, overridden)
 	local v = status and VERDICT[status]
 	if not v then
@@ -545,6 +617,11 @@ local function AddVerdictLines(tooltip, itemID, status, entry, overridden)
 	end
 	if entry and entry.tool then
 		tooltip:AddLine(("%sMaterialist: Needed (a tool for %s)"):format(icon, entry.tool), v[2], v[3], v[4])
+		return
+	end
+	if entry and entry.quests then
+		AddQuestNeed(tooltip, entry.quests, icon, v[2], v[3], v[4])
+		AddAlts(tooltip, Materialist.AltsFor(itemID), "    Also wanted by ")
 		return
 	end
 	if overridden then
@@ -684,7 +761,7 @@ end
 function Materialist.EnsureHooked()
 	TryHookTooltip()
 	WatchForBags()
-	SweepIfDue(5)
+	SweepNowAndThen()
 	RepaintSoon()
 end
 
@@ -697,6 +774,10 @@ function Materialist:RefreshBags(force)
 	end
 	TryHookTooltip()
 	WatchForBags()
-	SweepIfDue(force and 0 or 5)
+	if force then
+		Sweep(true)
+	else
+		SweepNowAndThen()
+	end
 	RepaintAll()
 end

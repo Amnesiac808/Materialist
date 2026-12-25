@@ -3,11 +3,10 @@
 -- pfQuest; the last two are under the MIT licence, see LICENSE-DATA.txt.
 Materialist = Materialist or {}
 Materialist.QuestData = {
-	pulled = "2026-12-23", build = "1.60.1.71619", quests = 3645, items = 3992,
+	pulled = "2026-12-25", build = "1.60.1.71619", quests = 3643, items = 3978,
 	-- quest|title|side|classes|r = repeatable, y = yearly|level|map|who gives it
 	questRows = [==[
 
-1|The "Chow" Quest (123)aa||||1
 2|Sharptalon's Claw|H|||20|1440
 6|Bounty on Garrick Padfoot|A|||2|1429|Deputy Willem
 8|A Rogue's Deal (1/2)|H||||1420|Calvin Montague
@@ -2263,7 +2262,6 @@ Materialist.QuestData = {
 8442|Conquering Arathi Basin|H||r|50||Horde Warbringer
 8443|Conquering Arathi Basin|H||r|60||Horde Warbringer
 8446|Shrouded in Nightmare||||60
-8458|Completes with The Corrupter (2/5) (1481)|H
 8466|Feathers for Grazle|||r|45|1448|Grazle
 8467|Feathers for Nafien|||r|45|1448|Nafien
 8469|Beads for Salfa|||r|50|1452|Salfa
@@ -2706,7 +2704,7 @@ Materialist.QuestData = {
 86616|Repurposed Totems|A|||45|1425|Farseer Maret Firetend
 86620|Fledgling Rescue|A|||40|1425|Gryphon Master Talonaxe
 86667|Snowbound|A|||10|1432|Grenhild Darktalon
-86747|Legashi Horns|||r|47
+86747|Legashi Horns|||r|47|1447|Ekkal
 86757|Slowing the Orc Advance|A|||27|1440|Shandrina
 86758|Twisting the Knife|A|||12|1432|Marek Ironheart
 86776|Ingredients for the Forge|A|||15|1432|Morhan Coppertongue
@@ -2749,10 +2747,10 @@ Materialist.QuestData = {
 91316|Making Repairs|H|PALADIN||8|1420|Jorin Croge
 91317|The Tarnished|H|PALADIN||9|1420|Danitha Morr
 91488|Home on the Range|H|||45|1447|Kurll
-91497|Seals of the Sin'dorei|H|||44||Sin'dorei Tome of Summoning
-91500|An Explosive Gambit|H|||44||Sin'dorei Tome of Summoning
+91497|Seals of the Sin'dorei|H|||44|1447|Sin'dorei Tome of Summoning
+91500|An Explosive Gambit|H|||44|1447|Sin'dorei Tome of Summoning
 91531|Revenge Exacted|H|||44|1447|Ag'tor Bloodfist
-91538|Sin'dorei Tome of Summoning|H|||44||Sin'dorei Tome of Summoning
+91538|Sin'dorei Tome of Summoning|H|||44|1447|Sin'dorei Tome of Summoning
 91547|Sin'dorei Tome of Summoning|H|||44|1447|Jediga
 91548|Vek'zol|H|||44|1454|Zevrost
 91564|Itching for a Fixing|A|||54|2482|Hnaz Blunderflame
@@ -3467,6 +3465,7 @@ Materialist.QuestData = {
 97236|Fang of Githyiss|A||||1438
 97237|Shelf Picked|A|||13|1453|Donyal Tovald
 97242|Yelmak's Medley|H|||9|1454|Kor'geld
+97243|Call of Fire|H|SHAMAN||10|2521|Aarnor Galestrike
 97249|Favorite Food|H|||5|1454|Borstan
 97253|Parts and Pieces||||9|1413|Wrenix the Wretched
 97257|Call of Fire|H|SHAMAN||10|2521|Olariaan Swiftburn
@@ -3572,7 +3571,6 @@ Materialist.QuestData = {
 98471|Message from the Supreme Magister|A|||30
 98476|More Unstable Magic|H||r|48|1412|Nuara Tremorhoof
 98477|Unstable Magic|H|||48|1412|Nuara Tremorhoof
-98517|Call of Fire|H|SHAMAN||10|1456|Beram Skychaser
 98529|Junkboxes Needed (2/2)|||r|50|1416|Fahrad
 98545|Leonid's Letter|H|||10|1420|Leonid Barthalomew the Revered
 98574|Hallowed Memorandum|A|PRIEST|||1426|Sten Stoutarm
@@ -3585,21 +3583,21 @@ Materialist.QuestData = {
 98823|Earthen Echo|H|||24|1456|Bashana Runetotem
 98824|Prehistoric Prism|A|||24|1437|Prospector Whelgar
 98887|Conflict at Darkspear Islands|H|||30||Horde Warbringer
-98888|Conflict at Darkspear Islands|H|||30||Horde Warbringer
+98888|Conflict at Darkspear Islands|H||r|30||Horde Warbringer
 98889|Conflict at Darkspear Islands|H|||40||Horde Warbringer
-98890|Conflict at Darkspear Islands|H|||40||Horde Warbringer
+98890|Conflict at Darkspear Islands|H||r|40||Horde Warbringer
 98891|Conflict at Darkspear Islands|H|||50||Horde Warbringer
-98892|Conflict at Darkspear Islands|H|||50||Horde Warbringer
+98892|Conflict at Darkspear Islands|H||r|50||Horde Warbringer
 98893|Conflict at Darkspear Islands|H|||60||Horde Warbringer
-98894|Conflict at Darkspear Islands|H|||60||Horde Warbringer
+98894|Conflict at Darkspear Islands|H||r|60||Horde Warbringer
 98895|Darkspear Islands Clash|A|||30||Alliance Brigadier General
 98896|Darkspear Islands Clash|A||r|30||Alliance Brigadier General
 98897|Darkspear Islands Clash|A|||40||Alliance Brigadier General
 98898|Darkspear Islands Clash|A||r|40||Alliance Brigadier General
 98899|Darkspear Islands Clash|A|||50||Alliance Brigadier General
-98900|Darkspear Islands Clash|A|||50||Alliance Brigadier General
+98900|Darkspear Islands Clash|A||r|50||Alliance Brigadier General
 98901|Darkspear Islands Clash|A|||60||Alliance Brigadier General
-98902|Darkspear Islands Clash|A|||60||Alliance Brigadier General
+98902|Darkspear Islands Clash|A||r|60||Alliance Brigadier General
 98969|The Eyes of the Spire (Harbinger)|||r|60|2482|Loren Ravenlock
 98970|The Eyes of the Spire (Warden)|||r|60|2482|Loren Ravenlock
 98974|The Eyes of the Spire (Sentinel)|||r|60|2482|Loren Ravenlock
@@ -4464,7 +4462,7 @@ Materialist.QuestData = {
 5442:1014x1
 5445:1009x1
 5455:1016x1
-5456:1016,u
+5456:1016g,u
 5460:1020p
 5461:1031x1
 5462:1028g,1029p,1030p,1045p,1046x1,u
@@ -4693,7 +4691,7 @@ Materialist.QuestData = {
 6313:1476
 6435:1435x15
 6436:1435x15,u
-6441:1481x1,8458
+6441:1481x1
 6442:1482x1
 6443:1486x20
 6450:8520,u
@@ -4704,7 +4702,6 @@ Materialist.QuestData = {
 6486:1498x5
 6487:1485x8
 6488:3065p
-6497:1s
 6529:95065x1,u
 6530:95065x3,u
 6534:1503x1
@@ -4718,7 +4715,7 @@ Materialist.QuestData = {
 6637:1103,94501,u
 6640:1516x2
 6652:1525x1,94466
-6653:1524g,1526p,94465p,94467p,98517x1
+6653:1524g,1526p,94465p,94467p,97243p
 6654:1527g,94467,94468p
 6655:1526x1,94467
 6656:1518p,1521p,94375p
@@ -5200,7 +5197,6 @@ Materialist.QuestData = {
 10450:3381
 10458:3378x1
 10459:3376x1
-10465:3528x1,u
 10466:3446p
 10467:3385x1
 10498:94289x1
@@ -5289,6 +5285,7 @@ Materialist.QuestData = {
 10958:3741x1
 10999:3802x1
 11018:3761x20,3764x20,4496x5
+11020:3785p,3786p,3791p,u
 11022:3781g,3782g
 11040:3785x10,3786x10,3791x10,3792x5,3803x10,3804x10
 11058:3822x1
@@ -5569,7 +5566,6 @@ Materialist.QuestData = {
 12708:5041x1
 12710:5047p
 12712:4867x1
-12721:5051
 12722:5051,u
 12723:5051x1
 12724:5022p,5023p,5048p,5049p
@@ -5616,9 +5612,9 @@ Materialist.QuestData = {
 12849:5127g
 12884:5147x1
 12885:5149x1
-12886:5149x1,u
-12887:5149x1,u
-12888:5149x1,u
+12886:5149,u
+12887:5149,u
+12888:5149,u
 12891:5245,k,u
 12894:5153x1
 12896:5245x1
@@ -5867,18 +5863,6 @@ Materialist.QuestData = {
 16642:6504
 16643:6504
 16644:6504
-16645:6504,u
-16646:6504,u
-16647:6504,u
-16648:6504,u
-16649:6504,u
-16650:6504,u
-16651:6504,u
-16652:6504,u
-16653:6504,u
-16654:6504,u
-16655:6504,u
-16656:6504,u
 16662:6501p
 16663:6502x1,6602x1
 16742:6571x1
@@ -6404,15 +6388,15 @@ Materialist.QuestData = {
 21946:8921g,8924,u
 21982:8949x25
 21983:8948p
-21984:8966x1,8967x1,8968x1,8969x1,8970p,8989x1,8990x1,8991x1,8992x1,u
+21984:8966x1,8967x1,8968x1,8969x1,8970p,u
 21985:8922p
 21986:9015,84189p,u
 21987:8961x1
 21988:8961x1
 21989:8961
 22014:8961x1
-22046:8989x1,8990x1,8991x1,8992x1,u
-22047:8989x1,8990x1,8991x1,8992x1,9015,84179p,84180p,84181p,84182p,84183p,84184p,84185p,84186p,84187p,84188p,84190p,84191p,84192p,84193p,84194p,97413p,97449p,u
+22046:8989,8990,8991,8992,u
+22047:9015,84179p,84180p,84181p,84182p,84183p,84184p,84185p,84186p,84187p,84188p,84190p,84191p,84192p,84193p,84194p,97413p,97449p,u
 22048:8989x1,8990x1,8991x1,8992x1,8994p,8995x1,u
 22049:8966,8989,u
 22050:8967,8990,u

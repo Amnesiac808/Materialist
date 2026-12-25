@@ -4,8 +4,9 @@ A WoW Forever addon that tells you which crafting materials in your bags
 and bank you can sell, which to keep for recipes you haven't trained yet,
 which you still need for skill-ups, and which to mail to another of your
 characters. At the bank it moves them in or out for you, a whole group at
-a time. It also points out any item a vendor pays more for than the
-auction house.
+a time. It lists the recipes that still give skill-ups with how many you
+could make right now, and points out any item a vendor pays more for than
+the auction house.
 
 ## Installing
 
@@ -32,26 +33,26 @@ It doesn't need any other addon.
    profession from your spellbook works just as well. After that it
    re-reads a profession whenever you open it.
 
-Profession data is saved **per character**, so each character's verdicts
-come from its own professions. Do this once on each character you play;
+Profession data is saved **per character**, so what each character is told
+comes from its own professions. Do this once on each character you play;
 that's also what lets your characters see each other's needs (see below).
 
-## The verdicts
+## What the marks mean
 
-| Label | Meaning |
+| Mark | Meaning |
 |---|---|
 | **Sell** | Your recipes use it, but none of them can give a skill-up any more. |
 | **Vendor** | It sells for more at a vendor than on the auction house. Any item you could sell can get this, not only materials (see *Vendor or auction house*). |
 | **Unused** | A trade good none of your professions use at all. Only shown once every crafting profession you have has been scanned. |
-| **Mail** | This character doesn't need it, but another of yours does (or keeps it). Only characters you can mail count: same faction, same or connected realm. |
+| **Mail** | This character doesn't need it, but another of yours does (or keeps it). Only characters you can mail count: same faction, and the same or a connected realm (on WoW Forever, the same rules). Never something that's soulbound once picked up. |
 | **Keep** | Nothing you know needs it today, but a recipe you haven't trained does, and it's within reach (see *Keep horizon*). |
-| **Needed** | A recipe you already know can still give skill-ups from it, or it's a tool your profession needs in your bags (enchanting rods, Arclight Spanner, Gyromatic Micro-Adjustor, Philosopher's Stone). |
+| **Needed** | A recipe you already know can still give skill-ups from it, a quest in your log asks for it, or it's a tool one of your professions needs in your bags (enchanting rods, hammers, mining picks, skinning knives, fishing poles, Arclight Spanner and so on). |
 | **Done** | A quest item, and you've finished every quest it's known to be for. |
 | **Quest?** | A quest item that isn't for any quest you have now. Its tooltip says which quest it's for, so check before deleting (see *Quest items*). |
 
 Hover any item (in your bags, bank or the window) and the tooltip shows the
-verdict and the reason: which recipes, the skill each goes grey at, or which
-of your characters wants it. For example, a Keep item might list
+mark and the reason: which recipes, the skill each goes grey at, which quest,
+or which of your characters wants it. For example, a Keep item might list
 *Tailoring: Admiral's Hat (Tailoring / Hoods, grey at 245)*.
 
 The tooltip also says how many your other characters have, in their bags
@@ -60,8 +61,8 @@ Brindle 40 (30 in bank), Tansy 5*. A character counts once you've logged in
 on it with Materialist 1.14.0 or later. Untick *Show how many my other
 characters have* in Options to leave this out.
 
-A verdict is only about skill-ups, not whether you still want to craft the
-item for its own sake. That call is still yours.
+The marks are about skill-ups and quests, not whether you still want to craft
+an item for its own sake. That call is still yours.
 
 ## Crafting chains
 
@@ -72,6 +73,11 @@ Mageweave, for Tuxedo Pants*, rather than Sell. If you'd still have to learn
 the recipe that makes the in-between item, its ingredients are Kept rather
 than Needed. This works through several steps.
 
+Things you change into something else by using them are followed too. Three
+lesser essences make a greater one, and a greater one splits back into three,
+so if a recipe needs either, both are Needed (or Kept). The same goes for
+Deeprock Salt and what a Salt Shaker makes of it.
+
 It needs to know what each recipe makes, which Materialist records when it
 scans, so after updating from an older version open each profession once.
 
@@ -79,6 +85,28 @@ This works across professions too, as long as the same character has both:
 ore you smelt into bars counts for the Blacksmithing or Engineering recipes
 that use the bars. It doesn't cross characters yet: if an alt's
 Blacksmithing needs Copper Bars, the ore on your miner isn't marked Mail.
+
+## Skill-ups you can make now
+
+Under your professions, the **Professions** tab lists every recipe you know
+that still gives skill-ups, in the game's orange, yellow and green. The ones
+you can make come first, with how many:
+
+- It counts what's in your bags, and in your bank as of your last visit
+  (unless you've unticked *Include my bank in the list*).
+- It counts what you'd make on the way. With 10 Linen Cloth, 3 Bolts of Linen
+  Cloth and enough thread, a belt that takes one bolt says *make 8*, and its
+  tooltip says to make 5 bolts first. Essences you can combine or split count
+  the same way.
+- Recipes with a cooldown, such as Mooncloth and the transmutes, never say
+  more than one.
+- For the rest, the row says what you're short of, such as *needs Rugged
+  Leather*.
+
+Hover a recipe for everything it takes, how many you have and where, and the
+skill where it goes grey. When you're at the top of your rank, such as 150 of
+150, nothing you make gives a skill-up, so its recipes are left out until
+you've trained the next rank.
 
 ## Quest items
 
@@ -94,7 +122,12 @@ For cloth, ore, potions and other things lots of quests ask for, only the
 quests in your log are listed. Untick *Show which quests an item is for* in
 Options to leave the lines out.
 
-Quest items also get one of two marks:
+Ordinary things that a quest in your log asks for, such as 12 Light Leather or
+a stack of Copper Ore, are marked **Needed** with a book icon until you've
+handed the quest in. Until then they get no Sell button and aren't mailed to
+your other characters.
+
+What the game itself calls a quest item gets one of two marks:
 
 - **Done** (red X): you've finished every quest the item is known to be for.
 - **Quest?** (yellow ?): it isn't for any quest you have now. It may be left
@@ -135,7 +168,8 @@ again for each release: the WoW Forever client's own tables (from
 
 It also learns as you play. When a quest in your log, or an NPC you hand
 things in to, asks for an item the list doesn't have, Materialist remembers it
-for all your characters. No other addon is needed for any of this.
+for all your characters, and forgets it again once an update adds it to the
+list. No other addon is needed for any of this.
 
 ## Keep horizon
 
@@ -152,7 +186,8 @@ Each character saves what it needs and keeps. When you log in on another,
 an item this character doesn't need but another one does shows as **Mail**,
 with a letter icon, and the tooltip names who wants it. The Options view
 lists your other characters with a tick box each, so you can leave one out.
-Characters of the other faction, or on a realm you can't mail, are ignored.
+Characters of the other faction are ignored, and so are ones you can't mail
+from here: on another realm or, on WoW Forever, playing under other rules.
 
 Each character's needs are as of the last time you played it, so log in on
 an alt now and then to keep its list current.
@@ -168,6 +203,8 @@ the first name (the full name if two of yours share a first name); hover it
 to see the full name and what it will attach. Click it, and Materialist fills
 in the full name and attaches those items, up to the 12 a mail can hold.
 **You press Send.** If there's more than 12, send that mail and click again.
+When there isn't room for a button for everyone, the last one says how many
+are left, such as *2 more*, and lists them.
 
 - **Items marked Mail** go to the character that wants them, preferring one
   that needs an item over one that only keeps it.
@@ -189,6 +226,8 @@ in the full name and attaches those items, up to the 12 a mail can hold.
 - **Combat:** it won't fill a mail during combat.
 - **Your mail is safe:** it won't add items to a mail you've already started
   for someone else.
+- **Turned down?** The game won't attach some things, such as an item that's
+  soulbound to you. It says how many that was.
 - **If the mail window closes mid-fill**, it stops straight away. With the
   window closed, "using" an item would use it for real rather than attach
   it, so it checks before every item.
@@ -202,13 +241,13 @@ click.
 
 At the bank, the Materialist window opens with two buttons:
 
-- **Put in bank**: pick a verdict from its menu, such as *Keep (6 stacks)*,
+- **Put in bank**: pick a mark from its menu, such as *Keep (6 stacks)*,
   and every stack of it in your bags goes into the bank.
 - **Take from bank**: the same the other way, such as *Sell (4 stacks)* to
   take everything you can sell out to your bags before heading to the
   auction house.
 
-Each menu lists only the verdicts that have something to move, plus
+Each menu lists only the marks that have something to move, plus
 *Everything the list shows*, which goes by the window's current filters and
 search. So to move just your essences, search "essence" and pick that.
 
@@ -266,8 +305,9 @@ default.
   left.
 - **Bags full?** If what's inside doesn't fit, the container keeps it and
   you're told once. It's opened again when you have more room.
-- **Left shut:** gift-wrapped items, locked lockboxes, and anything that
-  doesn't open when tried twice (until you log in again).
+- **Left shut:** gift-wrapped items, locked lockboxes, anything a quest in
+  your log wants handed in unopened, and anything that doesn't open when tried
+  twice (until you log in again).
 - **EllesmereUI** has the same option, *Auto Open Containers*. While that's
   on, EllesmereUI does the opening and Materialist leaves it alone.
 - **Nothing opening?** `/mats opencheck` says whether it's on, what it's
@@ -307,8 +347,9 @@ Materialist can use their prices too. *Auction prices from* in Options picks:
 - **Materialist's own check** only.
 - **AuctionMaster** or **Auctionator** only.
 
-Prices from the check are kept per realm and faction, in Materialist's
-saved variables, and dropped after 30 days.
+Prices from the check are kept per realm and faction (on WoW Forever, per set
+of rules and faction), in Materialist's saved variables, and dropped after 30
+days.
 
 ## The window
 
@@ -316,7 +357,8 @@ The window has three tabs: **Items**, **Professions** and **Options**.
 
 **Professions** lists your crafting professions with their skill, whether
 each is scanned, and a Scan or Open button. While one still needs a scan,
-the tab shows how many, such as *Professions (1)*.
+the tab shows how many, such as *Professions (1)*. Below them are the recipes
+that still give skill-ups (see *Skill-ups you can make now*).
 
 **Items** lists every material in your bags (and bank) that Materialist has marked,
 and anything marked Vendor, with stacks added together. Vendor and Sell
@@ -325,7 +367,8 @@ items come first.
 - **Drag or click** a row to pick the item up, then drop it on the auction
   house sell slot, a mailbox, a vendor, or anywhere else. Clicking again
   while holding it puts it back.
-- **Shift-click** a row to link the item in chat.
+- **Shift-click** a row to link the item in chat, or **Ctrl-click** it to try
+  it on.
 - **Right-click** a row to decide for yourself: *Always Sell*, *Always
   Keep* or *Hide it from this list*. Items you've set show a `*`, and *Let
   Materialist decide again* undoes it.
@@ -357,8 +400,8 @@ the window, one opens Options).
   walking away closes it even if you opened it yourself. Its **size** (80% to 140%), a
   *Reset position and size* button, and its **skin** (see *Skins*).
 - **Bags and tooltips**: icons on items in your bags (a coin for Sell, a
-  pocket watch for Keep, a letter for Mail, the profession's icon for
-  Needed), quest item marks (red X / yellow ?), coloured borders instead of
+  pocket watch for Keep, a letter for Mail, the profession's icon or a
+  book for Needed), quest item marks (red X / yellow ?), coloured borders instead of
   icons, a line in item tooltips, which quests an item is for, and how many
   your other characters have.
 - **What to keep**: whether recipes you haven't learned count, and how far
@@ -422,7 +465,8 @@ Items get a small round icon in the top-right corner of their bag slot: a **gold
 coin** for Sell and Unused, a **vendor bag** for Vendor, a **pocket watch**
 for Keep, a **letter** for Mail, and the **icon of the profession that needs
 it** for Needed (so Bolt of Silk shows Tailoring's icon, Soul Dust shows
-Enchanting's). The same icons appear in the window and in tooltips. Untick
+Enchanting's), or a **book** when a quest in your log asks for it. The same
+icons appear in the window and in tooltips. Untick
 *Use the profession's icon for items I still need* in Options to leave Needed
 items unmarked.
 
@@ -455,7 +499,7 @@ bank reuse the same slot numbers for different items; those views get no
 marks rather than wrong ones.
 
 `/materialist status` shows how many bag slots it has found. If that's 0 with
-your bags open, the tooltip verdict and the window still work, since neither
+your bags open, the tooltips and the window still work, since neither
 depends on the bag addon.
 
 ## Slash commands
@@ -467,7 +511,7 @@ depends on the bag addon.
 - `/materialist horizon <points>`: the keep horizon (0 = no limit)
 - `/materialist on` / `off`: bag marks
 - `/materialist icons` / `borders`: corner icons (default) or coloured borders
-- `/materialist tooltipon` / `tooltipoff`: tooltip verdicts
+- `/materialist tooltipon` / `tooltipoff`: the line in item tooltips
 - `/materialist vendoron` / `vendoroff`: Vendor marks
 - `/materialist ahcheck`: check AH prices, or stop (at the auction house)
 - `/materialist openon` / `openoff`: open clams and other containers by
@@ -482,7 +526,8 @@ depends on the bag addon.
 - `/materialist color <r> <g> <b> [a]`: Sell border colour, border style only (each 0–1)
 - `/materialist keepcolor <r> <g> <b> [a]`: Keep and Mail border colour
 - `/materialist refresh`: recompute everything and repaint
-- `/materialist status`: what's scanned, bag slots found, verdict counts
+- `/materialist status`: what's scanned, bag slots found, and how many items
+  have each mark
 - `/materialist debug [recipe name]`: API availability, plus every field the
   game reports for a recipe in the open profession: the first untrained one,
   or up to three whose names contain the text you give
@@ -510,8 +555,8 @@ depends on the bag addon.
 - Beyond the original Classic recipes, WoW Forever adds many of its own
   (Camping, First Aid healing potions, new gear), and some of those take
   potions as ingredients. With *Ignore potions, gear and other
-  non-materials* on (the default), potions get no verdict even when a
-  recipe uses them.
+  non-materials* on (the default), potions get no mark even when a recipe
+  uses them, unless a quest in your log asks for one.
 - WoW Forever only lets a profession window be opened by your own click, one
   per click, so there's no "scan everything at once" button. The Scan/Open
   buttons cast the profession's spell for you (Smelting for Mining), the

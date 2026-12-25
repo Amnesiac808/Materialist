@@ -1,4 +1,4 @@
-Materialist sorts the crafting materials in your bags and bank by what they're still useful for. It reads your professions' recipes and marks each material as needed, worth keeping, worth mailing to another of your characters, or safe to sell. It also points out any item a vendor pays more for than the auction house.
+Materialist sorts the crafting materials in your bags and bank by what they're still useful for. It reads your professions' recipes and marks each material as needed, worth keeping, worth mailing to another of your characters, or safe to sell. It lists the recipes that still give skill-ups with how many you could make right now, and points out any item a vendor pays more for than the auction house.
 
 Made for WoW Forever.
 
@@ -8,30 +8,34 @@ Type `/mats` (or `/materialist`), or click Materialist in the minimap's addon me
 
 Profession data is kept per character, so do this once on each character.
 
-### Verdicts
+### What the marks mean
 
-- **Needed**: a recipe you know can still give a skill-up from it. Tools your profession needs in your bags, such as enchanting rods or an Arclight Spanner, also count.
+- **Needed**: a recipe you know can still give a skill-up from it, or a quest in your log asks for it. Tools your professions need in your bags, such as enchanting rods, a mining pick or a skinning knife, also count.
 - **Keep**: nothing you know needs it now, but a recipe you haven't trained yet does, and you're within about 100 skill points of it.
-- **Mail**: this character doesn't need it, but another of your characters does. Only characters you can mail count: same faction, same or connected realm.
+- **Mail**: this character doesn't need it, but another of your characters does. Only characters you can mail count: same faction, and the same or a connected realm (on WoW Forever, the same rules).
 - **Sell**: your recipes use it, but none of them can give a skill-up any more.
 - **Vendor**: it sells for more at a vendor than on the auction house. Any item you could sell can get this, not only materials. See Vendor or auction house below.
 - **Unused**: a trade good none of your professions use. This only appears once all your crafting professions have been scanned.
 - **Done**: a quest item, and you've finished every quest it's known to be for. Its row has a Delete button, which asks before it deletes. Keys, things with a use, things you can equip and things a quest gave you never get one.
 - **Quest?**: a quest item that isn't for any quest you have now. It may be left from a quest you dropped, or be for one you haven't started. Its tooltip says which, so check before deleting.
 
-The tooltip on any item says what to do with it and why: the recipe that needs it and the skill where that recipe goes grey, or which of your characters wants it. It also says how many your other characters have, in their bags and their bank.
+The tooltip on any item says what to do with it and why: the recipe that needs it and the skill where that recipe goes grey, the quest that asks for it, or which of your characters wants it. It also says how many your other characters have, in their bags and their bank.
 
 It names the quests an item is for too, with each quest's number, and says whether it's in your log, ready to hand in, repeatable, finished or not started, and who gives it. The list of about 4,000 quest items comes with the addon, and Materialist adds to it as you play. It's made from the game's own data, AllTheThings and pfQuest.
 
-Verdicts are about skill-ups only, not about whether you still want to craft an item for its own sake.
+The marks are about skill-ups and quests, not about whether you still want to craft an item for its own sake.
+
+### Skill-ups you can make now
+
+Under your professions, the Professions tab lists every recipe you know that still gives skill-ups, coloured orange, yellow or green as in the game. The ones you can make come first, with how many. It counts your bags and your bank, bolts you'd make from cloth on the way, and essences you'd combine or split. For the rest it says what you're short of. Hover a recipe for everything it takes, how many you have and where, and the skill where it goes grey.
 
 ### Crafting chains
 
-Materials you turn into something else first are followed through. Making Bolt of Mageweave gives no skill-up, but Tuxedo Pants uses the bolts and does, so Mageweave Cloth shows as Needed rather than Sell. This works through several steps, and across professions on the same character, such as ore you smelt into bars for Blacksmithing.
+Materials you turn into something else first are followed through. Making Bolt of Mageweave gives no skill-up, but Tuxedo Pants uses the bolts and does, so Mageweave Cloth shows as Needed rather than Sell. This works through several steps, and across professions on the same character, such as ore you smelt into bars for Blacksmithing. Lesser and greater essences count for each other too, as three lesser ones make a greater one and back.
 
 ### Bag marks
 
-Each item gets a small round icon in the top-right corner of its bag slot: a gold coin for Sell and Unused, a small vendor bag for Vendor, a pocket watch for Keep, a letter for Mail, and the profession's icon for Needed. Coloured borders are available instead in Options.
+Each item gets a small round icon in the top-right corner of its bag slot: a gold coin for Sell and Unused, a small vendor bag for Vendor, a pocket watch for Keep, a letter for Mail, and the profession's icon for Needed, or a book when a quest asks for it. Coloured borders are available instead in Options.
 
 AuctionMaster (12.1 and later) marks bag items in the same corner and the same style. With both on, Materialist's icon sits beside AuctionMaster's, and where both say an item can go, only AuctionMaster's shows.
 
@@ -42,7 +46,7 @@ Marks work with most bag addons, since nearly all of them build their slots from
 The Items view lists every material Materialist has marked, and anything marked Vendor, from your bags and bank, with stacks added together.
 
 - Drag or click a row to pick the item up, then drop it on the auction house, a mailbox or a vendor.
-- Shift-click a row to link it in chat.
+- Shift-click a row to link it in chat, or ctrl-click it to try it on.
 - Right-click a row to set it to Always Sell or Always Keep, or to hide it from the list.
 - Filter by mark, or search by name. Each filter shows its count, and Vendor items show with Sell.
 - Items in your bank show as "+30 in bank" next to the name. The bank is remembered from your last visit, so this still shows when you're elsewhere.
@@ -76,7 +80,7 @@ With a vendor's window open, each Sell, Vendor and Unused row in the list gets a
 
 ### Opening containers
 
-Tick Open clams and other containers in Options, or type `/mats openon`, and anything that says <Right Click to Open> opens by itself as it reaches your bags: clams, pouches, satchels, a lockbox once it's picked. It opens one at a time, and waits while you're in combat, casting, looting, or at a vendor, mailbox, bank, auction house or trade window, where using an item would sell it or hand it over. If your bags are too full for what's inside, it tells you and tries again when there's room. Gift-wrapped items stay shut. It's off by default, and if EllesmereUI's Auto Open Containers is on, Materialist leaves the opening to that.
+Tick Open clams and other containers in Options, or type `/mats openon`, and anything that says <Right Click to Open> opens by itself as it reaches your bags: clams, pouches, satchels, a lockbox once it's picked. It opens one at a time, and waits while you're in combat, casting, looting, or at a vendor, mailbox, bank, auction house or trade window, where using an item would sell it or hand it over. If your bags are too full for what's inside, it tells you and tries again when there's room. Gift-wrapped items stay shut, and so does anything a quest in your log wants handed in unopened. It's off by default, and if EllesmereUI's Auto Open Containers is on, Materialist leaves the opening to that.
 
 ### Vendor or auction house
 
@@ -86,7 +90,7 @@ An item is marked Vendor when a vendor pays more for it than the auction house w
 
 If you have AuctionMaster or Auctionator, Materialist can use their prices too. Auction prices from, in Options, picks Newest available (the default, whichever price is most recent), Materialist's own check, AuctionMaster or Auctionator.
 
-Prices are kept per realm and faction, and dropped after 30 days.
+Prices are kept per realm and faction (on WoW Forever, per set of rules and faction), and dropped after 30 days.
 
 ### Options
 

@@ -1,7 +1,8 @@
 -- The Materialist window. Items: what's in your bags with a Sell / Vendor /
 -- Keep / Needed / Unused verdict; drag or click a row to pick the item up so it can
 -- go straight onto the auction house, a mailbox or a vendor. Professions: each
--- crafting profession, scanned or not, with a button to open it. Options:
+-- crafting profession, scanned or not, with a button to open it, and the
+-- recipes that still give skill-ups with how many you could make. Options:
 -- every setting, plus per-category control over which untrained recipes count.
 -- Reads bags directly, so no bag or tooltip addon can get in its way.
 
@@ -44,9 +45,13 @@ local FILTERS = {
 		"Your recipes use these, but none of them give skill-ups any more. Also shows items a vendor pays more for than the auction house.",
 	},
 	{ "unused", "Unused", "Trade goods none of your professions use. These show once every profession is scanned." },
-	{ "alt", "Mail", "This character doesn't need it, but another of yours on this realm does." },
+	{ "alt", "Mail", "This character doesn't need it, but another of yours does." },
 	{ "keep", "Keep", "No recipe you know needs these now, but one you haven't learned yet will." },
-	{ "needed", "Needed", "Recipes you know that still give skill-ups use these." },
+	{
+		"needed",
+		"Needed",
+		"Recipes you know that still give skill-ups use these, a quest in your log asks for them, or they're tools your professions can't do without.",
+	},
 	{ "quest", "Quest", "Quest items you've finished with (these can have a Delete button), or that aren't for a quest you have now." },
 	{ "hidden", "Hidden", "Items you've hidden. Tick to see them again (dimmed), then right-click one to bring it back." },
 }
@@ -66,7 +71,7 @@ local sellableShown = {} -- item IDs of shown rows with a Sell button, for Sell 
 local autoOpened = false
 local refreshQueued = false
 
-local RefreshItems, RefreshOptions, RefreshMailBar, LayoutFilters, PlaceListBottom, OpenNameMenu
+local RefreshItems, RefreshOptions, RefreshMailBar, LayoutFilters, PlaceListBottom, OpenNameMenu, BuildPanel
 
 local Skin = Materialist.Skin
 
@@ -143,6 +148,110 @@ local function CreateCheck(parent, label, tip)
 		GameTooltip:Hide()
 	end)
 	return cb
+end
+
+----------------------------------------------------------------------------
+-- Questions: a small window of our own, over the middle of the main one. The
+-- game's own pop-ups would do, but it shares them out between its questions
+-- and everyone's addons, and after an addon has used one the game can turn
+-- down its own next question in it, Logout and Quit among them.
+----------------------------------------------------------------------------
+local DIALOG_W = 330
+local dialog
+local asked -- the question it's showing
+
+local function CloseDialog()
+	if dialog then
+		dialog:Hide()
+	end
+end
+
+local function AnswerYes()
+	local q = asked
+	local typed = q and q.typed and (dialog.box:GetText() or ""):match("^%s*(.-)%s*$")
+	CloseDialog()
+	if q then
+		q.onYes(typed)
+	end
+end
+
+local function BuildDialog()
+	local d = CreateFrame("Frame", "MaterialistDialog", UIParent, "BasicFrameTemplateWithInset")
+	d:SetSize(DIALOG_W, 120)
+	if d.CloseButton then
+		d.CloseButton:SetScript("OnClick", CloseDialog)
+	end
+	Skin.Window(d, "Materialist")
+	d.TitleText:SetText("Materialist")
+	d:SetFrameStrata("DIALOG")
+	d:SetClampedToScreen(true)
+	d:EnableMouse(true)
+	local side = Skin.Margins()
+	d.text = Text(d, "GameFontHighlight")
+	d.text:SetPoint("TOP", 0, -42)
+	d.text:SetWidth(DIALOG_W - 2 * side - 16)
+	d.box = CreateFrame("EditBox", nil, d, "InputBoxTemplate")
+	d.box:SetSize(DIALOG_W - 2 * side - 40, 22)
+	d.box:SetPoint("TOP", d.text, "BOTTOM", 0, -12)
+	d.box:SetAutoFocus(false)
+	d.box:SetMaxLetters(48)
+	Skin.EditBox(d.box)
+	d.box:SetScript("OnEnterPressed", AnswerYes)
+	d.box:SetScript("OnEscapePressed", CloseDialog)
+	d.yes = MakeButton(d, "", 110)
+	d.yes:SetScript("OnClick", AnswerYes)
+	d.no = MakeButton(d, _G.CANCEL or "Cancel", 110)
+	d.no:SetScript("OnClick", CloseDialog)
+	-- Esc closes just this. The game lets an addon hold a key back only out
+	-- of combat; in combat Esc closes the main window, and this with it.
+	d:SetScript("OnKeyDown", function(self, key)
+		if not InCombatLockdown() then
+			self:SetPropagateKeyboardInput(key ~= "ESCAPE")
+		end
+		if key == "ESCAPE" then
+			CloseDialog()
+		end
+	end)
+	d:SetScript("OnHide", function()
+		asked = nil
+	end)
+	d:Hide()
+	dialog = d
+end
+
+-- q: text; yes, the button that agrees; onYes, called with what was typed;
+-- typed, what the box starts with, for a question that wants an answer typed.
+function Materialist.Ask(q)
+	BuildPanel()
+	if not dialog then
+		BuildDialog()
+	end
+	local d = dialog
+	asked = q
+	d.text:SetText(q.text)
+	d.yes:SetText(q.yes)
+	d.box:SetShown(q.typed ~= nil)
+	local over = panel:IsShown() and panel or UIParent
+	d:SetScale(S().scale or 1)
+	d:ClearAllPoints()
+	d:SetPoint("CENTER", over, "CENTER")
+	local _, bottom = Skin.Margins()
+	d.yes:ClearAllPoints()
+	d.yes:SetPoint("BOTTOMRIGHT", d, "BOTTOM", -4, bottom + 6)
+	d.no:ClearAllPoints()
+	d.no:SetPoint("BOTTOMLEFT", d, "BOTTOM", 4, bottom + 6)
+	d:SetHeight(42 + (d.text:GetStringHeight() or 0) + (q.typed and 34 or 0) + 16 + 22 + bottom + 6)
+	d:Show()
+	local free = not InCombatLockdown()
+	d:EnableKeyboard(free)
+	if free then
+		d:SetPropagateKeyboardInput(true)
+	end
+	if q.typed then
+		d.box:SetText(q.typed)
+		d.box:SetFocus()
+		d.box:HighlightText()
+	end
 end
 
 ----------------------------------------------------------------------------
@@ -238,10 +347,168 @@ local function GetProfLine(i)
 	return line
 end
 
+-- How many crafting professions still need a scan, and whether any has one.
+local function Unscanned()
+	local list = Materialist.GetCraftingProfessions()
+	local n, any = 0, false
+	for _, p in ipairs(list) do
+		if p.scanned then
+			any = true
+		else
+			n = n + 1
+		end
+	end
+	return n, any, #list
+end
+
+-- What still gives skill-ups: a row for each recipe, orange, yellow or green
+-- as the game colours them, with how many you could make or what's missing.
+local DIFFICULTY = { [0] = { 1, 0.5, 0.25 }, { 1, 1, 0 }, { 0.25, 0.75, 0.25 } }
+local upRows = {}
+local waitingForReagents = false
+
+-- An item's name, and whether the game still has to load it.
+local function NameOf(itemID)
+	local name = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(itemID)
+	if not name and C_Item and C_Item.RequestLoadItemDataByID then
+		C_Item.RequestLoadItemDataByID(itemID)
+	end
+	return name or ("item " .. itemID), not name
+end
+
+local function SkillUpTooltip(self)
+	local u = self.up
+	if not u then
+		return
+	end
+	local c = DIFFICULTY[u.d] or { 1, 1, 1 }
+	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+	GameTooltip:SetText(u.n, c[1], c[2], c[3])
+	GameTooltip:AddLine(("%s %s%s"):format(u.p or "?", tostring(u.rank or "?"), u.t and (", grey at " .. u.t) or ""), 0.7, 0.7, 0.7)
+	for _, itemID in ipairs(u.r) do
+		local have, need = u.stock[itemID] or 0, u.q[itemID] or 1
+		local inBank = u.inBank[itemID] or 0
+		local where = inBank > 0 and (inBank == have and ", in the bank" or (", %d in the bank"):format(inBank)) or ""
+		local enough = have >= need
+		GameTooltip:AddDoubleLine(
+			("%d %s"):format(need, (NameOf(itemID))),
+			("you have %d%s"):format(have, where),
+			1, 1, 1,
+			enough and 0.6 or 1, enough and 0.9 or 0.5, enough and 0.6 or 0.5
+		)
+	end
+	if u.can > 0 then
+		local first = {}
+		for itemID, n in pairs(u.first or {}) do
+			first[#first + 1] = ("%d %s"):format(n, (NameOf(itemID)))
+		end
+		table.sort(first)
+		if #first > 0 then
+			GameTooltip:AddLine(("To make %d, make these first: %s."):format(u.can, table.concat(first, ", ")), 0.9, 0.9, 0.9, true)
+		end
+		if u.waits then
+			GameTooltip:AddLine("It has a cooldown, so that's one at a time.", 0.9, 0.9, 0.9, true)
+		end
+	end
+	GameTooltip:Show()
+end
+
+local function GetUpRow(i)
+	local row = upRows[i]
+	if row then
+		return row
+	end
+	local content = profsView.ups.content
+	row = CreateFrame("Button", nil, content)
+	row:SetHeight(ROW_H)
+	row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -(i - 1) * ROW_H)
+	row:SetPoint("RIGHT", content, "RIGHT")
+	local hl = row:CreateTexture(nil, "HIGHLIGHT")
+	hl:SetAllPoints()
+	hl:SetColorTexture(1, 1, 1, 0.08)
+	row.icon = row:CreateTexture(nil, "ARTWORK")
+	row.icon:SetSize(16, 16)
+	row.icon:SetPoint("LEFT", 4, 0)
+	Skin.Icon(row.icon)
+	row.what = Text(row, "GameFontHighlightSmall")
+	row.what:SetPoint("RIGHT", -4, 0)
+	row.what:SetWidth(176)
+	row.what:SetJustifyH("RIGHT")
+	row.what:SetWordWrap(false)
+	row.name = Text(row, "GameFontHighlightSmall")
+	row.name:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
+	row.name:SetPoint("RIGHT", row.what, "LEFT", -6, 0)
+	row.name:SetJustifyH("LEFT")
+	row.name:SetWordWrap(false)
+	row:SetScript("OnEnter", SkillUpTooltip)
+	row:SetScript("OnLeave", function()
+		GameTooltip:Hide()
+	end)
+	upRows[i] = row
+	return row
+end
+
+local function RefreshSkillUps()
+	local box = profsView.ups
+	local _, any = Unscanned()
+	box:SetShown(any)
+	if not any then
+		return
+	end
+	local list, full, old = Materialist.GetSkillUps()
+	local width = box.scroll:GetWidth()
+	if width and width > 0 then
+		box.content:SetWidth(width)
+	end
+	local ready, loading = 0, false
+	for i, u in ipairs(list) do
+		local row = GetUpRow(i)
+		local c = DIFFICULTY[u.d] or { 1, 1, 1 }
+		row.up = u
+		row.icon:SetTexture(u.icon or 134400)
+		row.name:SetText(u.n)
+		row.name:SetTextColor(c[1], c[2], c[3])
+		if u.can > 0 then
+			ready = ready + 1
+			row.what:SetText("make " .. u.can)
+			row.what:SetTextColor(0.15, 1, 0.3)
+		else
+			local name, unloaded = NameOf(u.missing[1])
+			loading = loading or unloaded
+			row.what:SetText("needs " .. name .. (#u.missing > 1 and (" and %d more"):format(#u.missing - 1) or ""))
+			row.what:SetTextColor(0.7, 0.7, 0.7)
+		end
+		row:SetAlpha(u.can > 0 and 1 or 0.75)
+		row:Show()
+	end
+	for i = #list + 1, #upRows do
+		upRows[i]:Hide()
+	end
+	box.content:SetHeight(math.max(1, #list) * ROW_H)
+	box.count:SetText(#list > 0 and (ready > 0 and ("you can make %d now"):format(ready) or "nothing you can make yet") or "")
+	box.empty:SetShown(#list == 0)
+	if #list == 0 then
+		box.empty:SetText(
+			#full > 0 and ("Train the next rank of %s first. Until then nothing you make gives a skill-up."):format(table.concat(full, " and "))
+				or old and "Open each profession's window once more and its recipes show up here."
+				or "None of the recipes you know give skill-ups any more."
+		)
+	end
+	-- Names the game hadn't loaded yet arrive in a moment.
+	if loading and not waitingForReagents then
+		waitingForReagents = true
+		C_Timer.After(1, function()
+			waitingForReagents = false
+			Materialist:RefreshListPanel()
+		end)
+	end
+end
+
 local function RefreshProfessions()
 	local list, known = Materialist.GetCraftingProfessions()
-	local shown = #list
+	local shown, anyUnscanned = #list, false
 	for i, p in ipairs(list) do
+		anyUnscanned = anyUnscanned or not p.scanned
 		local line = GetProfLine(i)
 		line.icon:SetTexture(p.icon or 134400)
 		line.icon:Show()
@@ -276,20 +543,13 @@ local function RefreshProfessions()
 		profLines[i]:Hide()
 	end
 	profsView.profBox:SetHeight(shown * PROF_H)
-end
-
--- How many crafting professions still need a scan, and whether any has one.
-local function Unscanned()
-	local list = Materialist.GetCraftingProfessions()
-	local n, any = 0, false
-	for _, p in ipairs(list) do
-		if p.scanned then
-			any = true
-		else
-			n = n + 1
-		end
-	end
-	return n, any, #list
+	profsView.note:SetText(
+		(
+			(anyUnscanned or #list == 0) and "Scan each profession once and Materialist knows its recipes. After that, opening a profession's window scans it again, so new recipes are picked up as you learn them."
+			or "Opening a profession's window scans it again, so new recipes are picked up as you learn them."
+		) .. " To count your other characters' professions too, log in on each one and scan there."
+	)
+	RefreshSkillUps()
 end
 
 local function OpenRowMenu(row)
@@ -425,6 +685,16 @@ local function DeleteButtonClick(self)
 	end)
 end
 
+-- Shift-click puts a link in chat and ctrl-click tries gear on, as they do on
+-- the game's own item buttons.
+local function LinkClick(link)
+	if HandleModifiedItemClick then
+		HandleModifiedItemClick(link)
+	elseif IsModifiedClick("CHATLINK") and ChatEdit_InsertLink then
+		ChatEdit_InsertLink(link)
+	end
+end
+
 local function GetRow(i)
 	local row = rows[i]
 	if row then
@@ -521,8 +791,8 @@ local function GetRow(i)
 		end
 		if button == "RightButton" then
 			OpenRowMenu(self)
-		elseif IsModifiedClick("CHATLINK") and self.link then
-			ChatEdit_InsertLink(self.link)
+		elseif self.link and (IsModifiedClick("CHATLINK") or IsModifiedClick("DRESSUP")) then
+			LinkClick(self.link)
 		elseif CursorHasItem() then
 			ClearCursor()
 		elseif self.bag then
@@ -593,6 +863,7 @@ function Materialist:SnapshotBank()
 				local rec = items[info.itemID]
 				if not rec then
 					rec = { c = 0, l = info.hyperlink, i = info.iconFileID, q = info.quality }
+					rec.quest = Materialist.SlotQuest(bag, slot) -- nil unless it's a quest item
 					items[info.itemID] = rec
 				end
 				rec.c = rec.c + (info.stackCount or 1)
@@ -601,6 +872,7 @@ function Materialist:SnapshotBank()
 	end
 	if slots > 0 then
 		MaterialistCharDB.bank = { at = time(), items = items }
+		Materialist.ReadQuestItems() -- the ones in the bank count too
 	end
 end
 
@@ -923,7 +1195,8 @@ local function BuildItemsView()
 	v.mailButtons = {}
 end
 
--- Professions: a card listing each crafting profession, with a note under it.
+-- Professions: a card listing each crafting profession, a note under it, then
+-- a card with the recipes that still give skill-ups.
 local function BuildProfessionsView()
 	local v = CreateFrame("Frame", nil, panel)
 	local side, bottom = Skin.Margins()
@@ -944,12 +1217,29 @@ local function BuildProfessionsView()
 	v.note:SetJustifyH("LEFT")
 	v.note:SetPoint("TOPLEFT", v.profBox, "BOTTOMLEFT", 4, -20)
 	v.note:SetPoint("RIGHT", v, "RIGHT", -4, 0)
-	v.note:SetText(
-		"Scan each profession once and Materialist knows its recipes. After that, opening a profession's window scans it again, so new recipes are picked up as you learn them. To count your other characters' professions too, log in on each one and scan there."
-	)
+
+	-- The rows go in a frame of their own, so the card can be hidden whole.
+	local box = CreateFrame("Frame", nil, v)
+	box:SetPoint("TOPLEFT", v.note, "BOTTOMLEFT", -CARD_PAD, -12)
+	box:SetPoint("BOTTOMRIGHT", v, "BOTTOMRIGHT", 0, 12) -- clear of the resize corner
+	box.card = NewCard(box, "Recipes that still give skill-ups")
+	box.card:SetAllPoints()
+	box.count = Text(box, "GameFontDisableSmall")
+	box.count:SetPoint("LEFT", box.card.title, "RIGHT", 8, 0)
+	box.scroll = CreateFrame("ScrollFrame", "MaterialistSkillUpsScroll", box, "UIPanelScrollFrameTemplate")
+	box.scroll:SetPoint("TOPLEFT", box, "TOPLEFT", CARD_PAD - 4, -CARD_HEAD)
+	box.scroll:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -(CARD_PAD + 2 + Skin.BarRoom()), 6)
+	box.content = CreateFrame("Frame", nil, box.scroll)
+	box.content:SetSize(PANEL_W - 60, ROW_H)
+	box.scroll:SetScrollChild(box.content)
+	Skin.ScrollFrame(box.scroll, true)
+	box.empty = Text(box, "GameFontDisableSmall")
+	box.empty:SetPoint("TOPLEFT", box, "TOPLEFT", CARD_PAD, -CARD_HEAD - 4)
+	box.empty:SetPoint("RIGHT", box, "RIGHT", -CARD_PAD, 0)
+	box.empty:SetJustifyH("LEFT")
+	v.ups = box
 end
 
-local MAX_MAIL_BUTTONS = 4
 local BAR_GAP = 4
 
 local function Plural(n, word)
@@ -997,6 +1287,28 @@ local function MailButtonTooltip(self)
 	end
 	GameTooltip:AddLine("Click to fill in the name and attach these (up to 12), then press Send.", 0.9, 0.9, 0.9, true)
 	GameTooltip:Show()
+end
+
+local MORE_W = 70
+
+local function MailText(target, label)
+	return (target.gear and "BoE to %s (%d)" or "Mail %s (%d)"):format(label, #target.stacks)
+end
+
+-- The characters there was no room for a button for.
+local function OpenMailMenu(self)
+	if not (MenuUtil and MenuUtil.CreateContextMenu) then
+		Materialist:FillMail(self.rest[1].target)
+		return
+	end
+	MenuUtil.CreateContextMenu(self, function(_, root)
+		root:CreateTitle("Fill in a mail for")
+		for _, r in ipairs(self.rest) do
+			root:CreateButton(MailText(r.target, r.label), function()
+				Materialist:FillMail(r.target)
+			end)
+		end
+	end)
 end
 
 -- The bank menus: one entry per verdict that has stacks on the "from" side.
@@ -1121,8 +1433,9 @@ function RefreshMailBar()
 	local targets = Materialist.mailOpen and Materialist.MailTargets() or {}
 	local labels = MailLabels(targets)
 	local room = v.mailBar:GetWidth() or 0
+	room = room > 0 and room or math.huge
 	local x, shown = 0, 0
-	for i = 1, math.min(#targets, MAX_MAIL_BUTTONS) do
+	for i = 1, #targets do
 		local b = v.mailButtons[i]
 		if not b then
 			b = MakeButton(v.mailBar, "", 100)
@@ -1134,9 +1447,11 @@ function RefreshMailBar()
 			v.mailButtons[i] = b
 		end
 		b.target = targets[i]
-		b:SetText((targets[i].gear and "BoE to %s (%d)" or "Mail %s (%d)"):format(labels[i], #targets[i].stacks))
+		b:SetText(MailText(targets[i], labels[i]))
 		FitButton(b, 100)
-		if i > 1 and room > 0 and x + b:GetWidth() > room then
+		-- All but the last leave room for the More button.
+		local spare = i < #targets and MORE_W + BAR_GAP or 0
+		if i > 1 and x + b:GetWidth() + spare > room then
 			break
 		end
 		b:ClearAllPoints()
@@ -1147,6 +1462,21 @@ function RefreshMailBar()
 	end
 	for i = shown + 1, #v.mailButtons do
 		v.mailButtons[i]:Hide()
+	end
+	local rest = {}
+	for i = shown + 1, #targets do
+		rest[#rest + 1] = { target = targets[i], label = labels[i] }
+	end
+	if #rest > 0 and not v.moreMail then
+		v.moreMail = MakeButton(v.mailBar, "", MORE_W)
+		v.moreMail:SetScript("OnClick", OpenMailMenu)
+	end
+	if v.moreMail then
+		v.moreMail.rest = rest
+		v.moreMail:SetText(("%d more"):format(#rest))
+		v.moreMail:ClearAllPoints()
+		v.moreMail:SetPoint("LEFT", v.mailBar, "LEFT", x, 0)
+		v.moreMail:SetShown(#rest > 0)
 	end
 
 	local bank = shown == 0 and Materialist.bankOpen
@@ -1271,7 +1601,8 @@ local function LayoutAlts(v, y)
 		cb:ClearAllPoints()
 		cb:SetPoint("TOPLEFT", CARD_PAD + 22, y)
 		local details = {}
-		if alt.realm and alt.realm ~= "" then
+		-- On WoW Forever it's only a number (see Materialist.World).
+		if alt.realm and alt.realm:find("%a") then
 			details[#details + 1] = alt.realm
 		end
 		details[#details + 1] = alt.faction or "?"
@@ -1280,6 +1611,9 @@ local function LayoutAlts(v, y)
 		if not alt.named then
 			-- saved by an older Materialist; the mailbox needs the surname too
 			details[#details + 1] = "log in on it once to save its surname"
+		end
+		if not alt.reachable then
+			details[#details + 1] = "can't be mailed from here"
 		end
 		SetCheckLabel(cb, ("%s |cff888888(%s)|r"):format(name, table.concat(details, ", ")))
 		cb:SetChecked(not S().altsOff[alt.guid])
@@ -1417,32 +1751,17 @@ local function ConfirmClearOverrides()
 	if n == 0 then
 		return
 	end
-	local function Clear()
-		wipe(MaterialistDB.overrides)
-		Materialist:SettingsChanged()
-	end
-	if not (StaticPopupDialogs and StaticPopup_Show) then
-		Clear()
-		return
-	end
-	StaticPopupDialogs.MATERIALIST_CLEAR_OVERRIDES = StaticPopupDialogs.MATERIALIST_CLEAR_OVERRIDES
-		or {
-			text = "%s",
-			button1 = "Clear all",
-			button2 = _G.CANCEL or "Cancel",
-			OnAccept = Clear,
-			timeout = 0,
-			whileDead = true,
-			hideOnEscape = true,
-			preferredIndex = 3,
-		}
-	StaticPopup_Show(
-		"MATERIALIST_CLEAR_OVERRIDES",
-		("Forget what you've set for %d item%s?\n\nMaterialist goes back to deciding for them, and any you hid show in the list again."):format(
+	Materialist.Ask({
+		text = ("Forget what you've set for %d item%s?\n\nMaterialist goes back to deciding for them, and any you hid show in the list again."):format(
 			n,
 			n == 1 and "" or "s"
-		)
-	)
+		),
+		yes = "Clear all",
+		onYes = function()
+			wipe(MaterialistDB.overrides)
+			Materialist:SettingsChanged()
+		end,
+	})
 end
 
 -- Untrained recipe categories, folded into one line per profession.
@@ -1626,16 +1945,31 @@ local function ApplyWindowSize()
 	panel:SetScale(S().scale or 1)
 	local size = S().size
 	panel:SetSize(size and size[1] or PANEL_W, size and size[2] or PANEL_H)
+	local p = S().point
+	panel:ClearAllPoints()
+	if p then
+		panel:SetPoint(p[1], UIParent, p[2], p[3], p[4])
+	else
+		panel:SetPoint("CENTER")
+	end
+end
+
+-- The saved place is measured in the window's own scale, so it's converted
+-- to the new one: otherwise the window would move as it changed size.
+local function SetWindowScale(scale)
+	local p, by = S().point, (S().scale or 1) / scale
+	if p then
+		p[3], p[4] = p[3] * by, p[4] * by
+	end
+	S().scale = scale
+	ApplyWindowSize()
+	RefreshOptions()
 end
 
 local function OpenScaleMenu(owner)
 	ChoiceMenu(owner, "Window size", SCALES, S().scale or 1, function(s)
 		return ("%d%%"):format(math.floor(s * 100 + 0.5))
-	end, function(s)
-		S().scale = s
-		ApplyWindowSize()
-		RefreshOptions()
-	end)
+	end, SetWindowScale)
 end
 
 -- Back to the middle of the screen, at its first size.
@@ -1643,49 +1977,21 @@ function Materialist:ResetWindow()
 	S().point, S().size, S().scale = nil, nil, 1
 	if panel then
 		ApplyWindowSize()
-		panel:ClearAllPoints()
-		panel:SetPoint("CENTER")
 		Materialist:RefreshListPanel()
 	end
 end
 
 -- Typing a name: for a character Materialist hasn't seen log in yet.
 local function AskName(key, title)
-	if not StaticPopup_Show then
-		return
-	end
-	StaticPopupDialogs.MATERIALIST_TYPE_NAME = StaticPopupDialogs.MATERIALIST_TYPE_NAME
-		or {
-			text = "%s\n\nType the full name, first name and surname.",
-			button1 = OKAY or "OK",
-			button2 = CANCEL or "Cancel",
-			hasEditBox = true,
-			maxLetters = 48,
-			OnShow = function(self, data)
-				local box = self.GetEditBox and self:GetEditBox() or self.editBox or self.EditBox
-				if box then
-					box:SetText(S()[data] or "")
-					box:HighlightText()
-				end
-			end,
-			OnAccept = function(self, data)
-				local box = self.GetEditBox and self:GetEditBox() or self.editBox or self.EditBox
-				S()[data] = ((box and box:GetText()) or ""):match("^%s*(.-)%s*$")
-				Materialist:RefreshListPanel()
-			end,
-			EditBoxOnEnterPressed = function(box, data)
-				local dialog = box:GetParent()
-				StaticPopupDialogs.MATERIALIST_TYPE_NAME.OnAccept(dialog, data)
-				dialog:Hide()
-			end,
-			EditBoxOnEscapePressed = function(box)
-				box:GetParent():Hide()
-			end,
-			timeout = 0,
-			whileDead = true,
-			hideOnEscape = true,
-		}
-	StaticPopup_Show("MATERIALIST_TYPE_NAME", title, nil, key)
+	Materialist.Ask({
+		text = title .. "\n\nType the full name, first name and surname.",
+		yes = _G.OKAY or "OK",
+		typed = S()[key] or "",
+		onYes = function(name)
+			S()[key] = name
+			Materialist:RefreshListPanel()
+		end,
+	})
 end
 
 -- Your characters this one can mail, then None, then typing a name.
@@ -1993,7 +2299,7 @@ local function BuildOptionsView()
 	Toggle(
 		"markNeeded",
 		"Use the profession's icon for items I still need",
-		"Items that still give you skill-ups, and tools like enchanting rods, show the icon of the profession that uses them. Corner icons only, not borders."
+		"Items that still give you skill-ups, and tools like enchanting rods, show the icon of the profession that uses them. What a quest in your log asks for shows a book. Corner icons only, not borders."
 	)
 	Toggle(
 		"markQuestItems",
@@ -2077,7 +2383,7 @@ local function BuildOptionsView()
 	Toggle(
 		"useAlts",
 		"Count my other characters' professions",
-		"If this character doesn't need an item but another of yours does, it shows as Mail instead of Sell. Each character needs to log in and scan once. Only characters you can mail count: the same faction, on the same or a connected realm."
+		"If this character doesn't need an item but another of yours does, it shows as Mail instead of Sell. Each character needs to log in and scan once. Only characters this one can mail count."
 	)
 	v.altEmpty = Text(content, "GameFontDisableSmall")
 	v.altEmpty:SetJustifyH("LEFT")
@@ -2144,7 +2450,7 @@ local function BuildOptionsView()
 	Toggle(
 		"autoOpenContainers",
 		"Open clams and other containers when they reach my bags",
-		"Anything that says <Right Click to Open>: clams, pouches, satchels, or a lockbox once it's picked. Gift-wrapped items stay shut. It opens one at a time, and waits while you're in combat, casting, looting, or at a vendor, mailbox, bank, auction house or trade window. If EllesmereUI's Auto Open Containers is on, Materialist leaves it to that."
+		"Anything that says <Right Click to Open>: clams, pouches, satchels, or a lockbox once it's picked. Gift-wrapped items stay shut, and so does anything a quest in your log wants handed in unopened. It opens one at a time, and waits while you're in combat, casting, looting, or at a vendor, mailbox, bank, auction house or trade window. If EllesmereUI's Auto Open Containers is on, Materialist leaves it to that."
 	)
 
 	-- Categories ---------------------------------------------------------
@@ -2189,20 +2495,21 @@ local function ShowView(name)
 	RefreshCurrent()
 end
 
-local function BuildPanel()
+function BuildPanel()
 	if panel then
 		return
 	end
 	Skin.Start()
 	panel = CreateFrame("Frame", "MaterialistFrame", UIParent, "BasicFrameTemplateWithInset")
+	if panel.CloseButton then
+		-- The template's own click asks the game to close the window, which it
+		-- won't do for an addon during combat.
+		panel.CloseButton:SetScript("OnClick", function()
+			panel:Hide()
+		end)
+	end
 	ApplyWindowSize()
 	Skin.Window(panel, "Materialist")
-	local p = S().point
-	if p then
-		panel:SetPoint(p[1], UIParent, p[2], p[3], p[4])
-	else
-		panel:SetPoint("CENTER")
-	end
 	panel:SetFrameStrata("HIGH")
 	panel:SetToplevel(true) -- comes to the front when clicked
 	panel:SetClampedToScreen(true)
@@ -2305,6 +2612,7 @@ local function BuildPanel()
 	panel:SetScript("OnHide", function()
 		autoOpened = false
 		HideCastOverlay()
+		CloseDialog()
 	end)
 end
 
@@ -2319,17 +2627,21 @@ function Materialist:RefreshListPanel()
 	end)
 end
 
-function Materialist:ShowPanel(view)
-	BuildPanel()
-	-- Until something is scanned the list is empty, so start where the
-	-- scanning is.
+-- Until something is scanned the list is empty, so the window starts where
+-- the scanning is.
+local function StartingView(view)
 	if view == nil or view == "items" then
 		local _, any, total = Unscanned()
 		if total > 0 and not any then
-			view = "professions"
+			return "professions"
 		end
 	end
-	panel.view = view or panel.view or "items"
+	return view
+end
+
+function Materialist:ShowPanel(view)
+	BuildPanel()
+	panel.view = StartingView(view) or panel.view or "items"
 	if panel:IsShown() then
 		ShowView(panel.view)
 	else
@@ -2339,7 +2651,7 @@ end
 
 function Materialist:ToggleListPanel(view)
 	BuildPanel()
-	if panel:IsShown() and (not view or panel.view == view) then
+	if panel:IsShown() and (not view or panel.view == view or panel.view == StartingView(view)) then
 		panel:Hide()
 	else
 		Materialist:ShowPanel(view)

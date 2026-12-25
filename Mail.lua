@@ -49,13 +49,15 @@ local function FullNameFor(name)
 		return name
 	end
 	local found
-	for _, alt in pairs(MaterialistDB.alts) do
-		local full = alt.name
-		if full and Materialist.HasSurname(full) and Materialist.FirstName(full):lower() == name:lower() then
-			if found and found ~= full then
-				return name
+	for _, source in ipairs({ MaterialistDB.chars, MaterialistDB.alts }) do
+		for _, c in pairs(source) do
+			local full = c.name
+			if full and Materialist.HasSurname(full) and Materialist.FirstName(full):lower() == name:lower() then
+				if found and found ~= full then
+					return name
+				end
+				found = full
 			end
-			found = full
 		end
 	end
 	return found or name
@@ -191,38 +193,55 @@ function Materialist:FillMail(target)
 	for i = 1, math.min(room, #target.stacks) do
 		queue[i] = target.stacks[i]
 	end
-	local left = #target.stacks - #queue
-	local attached, i = 0, 0
+	local i = 0
 	filling = true
 
-	local function Finish(stopped)
+	-- why: what stopped it, if anything did. What was attached is counted in
+	-- the mail itself, as the game can turn an item down.
+	local function Finish(why)
 		filling = false
-		if stopped then
-			Say(("stopped after %d stack%s: the mail window closed or combat started."):format(attached, attached == 1 and "" or "s"))
-		elseif attached > 0 then
-			local more = left > 0 and (" %d more left: send this one, then click again."):format(left) or ""
-			Say(("attached %d stack%s for %s. Press Send.%s"):format(attached, attached == 1 and "" or "s", target.name, more))
+		local attached = math.max(0, UsedAttachments() - used)
+		local stacks = ("%d stack%s"):format(attached, attached == 1 and "" or "s")
+		if why then
+			Say(("stopped after %s: %s."):format(stacks, why))
+		elseif attached == 0 then
+			Say(("the game didn't take any of the items for %s. Things that are soulbound, or in use somewhere else, can't be mailed."):format(target.name))
+		else
+			local refused, left = #queue - attached, #target.stacks - #queue
+			local more = refused > 0 and (" The game didn't take %d more: soulbound, or in use somewhere else."):format(refused) or ""
+			if left > 0 then
+				more = more .. (" %d more left: send this one, then click again."):format(left)
+			end
+			Say(("attached %s for %s. Press Send.%s"):format(stacks, target.name, more))
 		end
 		Materialist:RefreshListPanel()
 	end
 
 	local function Step()
 		i = i + 1
-		local stack = queue[i]
-		if not stack then
-			Finish(false)
-			return
-		end
 		-- Checked before every item: with the mail window gone, "using" an
 		-- item would use it for real (eat it, equip it) instead of attaching.
-		if InCombatLockdown() or not SendFrameOpen() or CursorHasItem() then
-			Finish(true)
+		-- After the last one too, so what was attached can still be counted.
+		if not SendFrameOpen() then
+			filling = false
+			Say("stopped: the mail window closed.")
+			Materialist:RefreshListPanel()
+			return
+		end
+		local stack = queue[i]
+		if not stack then
+			Finish()
+			return
+		elseif InCombatLockdown() then
+			Finish("combat started")
+			return
+		elseif CursorHasItem() then
+			Finish("you picked up an item")
 			return
 		end
 		local info = C_Container.GetContainerItemInfo(stack.bag, stack.slot)
 		if info and info.itemID == stack.itemID and not info.isLocked then
 			C_Container.UseContainerItem(stack.bag, stack.slot)
-			attached = attached + 1
 		end
 		C_Timer.After(STEP, Step)
 	end

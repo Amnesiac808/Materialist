@@ -89,12 +89,23 @@ local function ShippedQuest(questID)
 	return quest or nil
 end
 
+-- A quest the game says you can do again, when the list doesn't: having done
+-- it once doesn't mean you're finished with what it takes.
+local function RememberAgain(questID)
+	local quest = ShippedQuest(questID)
+	if MaterialistDB and not (quest and quest.again) and Call(Log.IsRepeatableQuest, questID) then
+		MaterialistDB.questAgain = MaterialistDB.questAgain or {}
+		MaterialistDB.questAgain[questID] = true
+	end
+end
+
 ----------------------------------------------------------------------------
 -- Your quest log. Status.lua reads it on every change and hands it over.
 ----------------------------------------------------------------------------
 local inLog = {} -- quest ID -> { title, objectives }
 local asked = {} -- item name, lower case -> { [quest ID] = objective }
 local special = {} -- item ID -> { [quest ID] = true }: a quest's own usable item
+local wants = {} -- item ID -> what QuestWants found (false: nothing), until the log changes
 
 -- "3/10 Frostmaul Shards" or "Frostmaul Shards: 3/10" -> "frostmaul shards"
 local function ObjectiveName(text)
@@ -102,9 +113,10 @@ local function ObjectiveName(text)
 end
 
 function Materialist.SetQuestLog(quests)
-	inLog, asked, special = {}, {}, {}
+	inLog, asked, special, wants = {}, {}, {}, {}
 	for _, quest in ipairs(quests) do
 		inLog[quest.id] = quest
+		RememberAgain(quest.id)
 		for _, objective in ipairs(quest.objectives or {}) do
 			if type(objective.text) == "string" and (objective.type == nil or objective.type == "item") then
 				local name = ObjectiveName(objective.text)
@@ -129,10 +141,21 @@ local function ItemName(itemID)
 end
 
 ----------------------------------------------------------------------------
--- What it has seen for itself, for items the list doesn't have.
+-- What it has seen for itself, for items the list doesn't have, or doesn't
+-- know how many a quest takes of.
 ----------------------------------------------------------------------------
+local function Listed(itemID, questID, how)
+	local listed = ShippedLinks(itemID)[questID]
+	return listed ~= nil and not (listed == 0 and type(how) == "number" and how > 0)
+end
+
+local function ListedTitle(questID)
+	local quest = ShippedQuest(questID)
+	return quest and quest.title
+end
+
 local function Remember(itemID, questID, how, title)
-	if not (MaterialistDB and itemID and questID and questID > 0) or ShippedLinks(itemID)[questID] then
+	if not (MaterialistDB and itemID and questID and questID > 0) or Listed(itemID, questID, how) then
 		return
 	end
 	MaterialistDB.questItems = MaterialistDB.questItems or {}
@@ -142,8 +165,40 @@ local function Remember(itemID, questID, how, title)
 	if links[questID] == nil or links[questID] == 0 then
 		links[questID] = how
 	end
-	if type(title) == "string" and title ~= "" then
+	if type(title) == "string" and title ~= "" and not ListedTitle(questID) then
 		MaterialistDB.questNames[questID] = title
+	end
+end
+
+-- At login: what the list has caught up with is dropped.
+function Materialist.PruneLearned()
+	local items = MaterialistDB.questItems
+	if not items then
+		return
+	end
+	local wanted = {}
+	for itemID, links in pairs(items) do
+		for questID, how in pairs(links) do
+			if Listed(itemID, questID, how) then
+				links[questID] = nil
+			else
+				wanted[questID] = true
+			end
+		end
+		if not next(links) then
+			items[itemID] = nil
+		end
+	end
+	for questID in pairs(MaterialistDB.questNames or {}) do
+		if not wanted[questID] or ListedTitle(questID) then
+			MaterialistDB.questNames[questID] = nil
+		end
+	end
+	for questID in pairs(MaterialistDB.questAgain or {}) do
+		local quest = ShippedQuest(questID)
+		if quest and quest.again then
+			MaterialistDB.questAgain[questID] = nil
+		end
 	end
 end
 
@@ -171,10 +226,7 @@ function Materialist.LearnFromHandIn()
 		local itemID = type(link) == "string" and tonumber(link:match("item:(%d+)"))
 		if itemID then
 			Remember(itemID, questID, tonumber(count) or 0, Call(GetTitleText))
-			if Call(Log.IsRepeatableQuest, questID) and not ShippedQuest(questID) then
-				MaterialistDB.questAgain = MaterialistDB.questAgain or {}
-				MaterialistDB.questAgain[questID] = true
-			end
+			RememberAgain(questID)
 		end
 	end
 end
@@ -238,7 +290,9 @@ function Materialist.QuestsFor(itemID)
 	end
 	local seen = MaterialistDB and MaterialistDB.questItems and MaterialistDB.questItems[itemID]
 	for questID, how in pairs(seen or {}) do
-		links[questID] = links[questID] or how
+		if links[questID] == nil or links[questID] == 0 then
+			links[questID] = how
+		end
 	end
 	for questID in pairs(special[itemID] or {}) do
 		links[questID] = links[questID] or "p"
@@ -321,6 +375,44 @@ function Materialist.QuestUse(itemID)
 		end
 	end
 	return use
+end
+
+-- What quests in your log ask for, or nil: { quests = { { id, title, need },
+-- ... } }, need being how many, when that's known. Hundreds of quests take
+-- ordinary things the game doesn't call quest items, such as cloth, leather
+-- or meat, and Status.lua marks those Needed for as long as you have the
+-- quest. Only what a quest asks for counts: an item that starts one, or that
+-- you have to open for one, doesn't.
+function Materialist.QuestWants(itemID)
+	local entry = wants[itemID]
+	if entry ~= nil then
+		return entry or nil
+	end
+	local needs = {}
+	local learned = MaterialistDB and MaterialistDB.questItems and MaterialistDB.questItems[itemID]
+	for _, links in ipairs({ ShippedLinks(itemID), learned or {} }) do
+		for questID, how in pairs(links) do
+			if inLog[questID] and type(how) == "number" and how > 0 then
+				needs[questID] = needs[questID] or how
+			end
+		end
+	end
+	local name = ItemName(itemID)
+	for questID, objective in pairs(name and asked[name] or {}) do
+		needs[questID] = tonumber(objective.numRequired) or needs[questID] or 0
+	end
+	local quests = {}
+	for questID, need in pairs(needs) do
+		quests[#quests + 1] = { id = questID, title = Title(questID, ShippedQuest(questID)), need = need > 0 and need or nil }
+	end
+	table.sort(quests, function(a, b)
+		return a.id < b.id
+	end)
+	entry = #quests > 0 and { quests = quests } or false
+	if name then -- without it, your log can't be searched for the item yet
+		wants[itemID] = entry
+	end
+	return entry or nil
 end
 
 ----------------------------------------------------------------------------

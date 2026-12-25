@@ -66,6 +66,20 @@ local function ViewingSomeoneElse()
 	return false
 end
 
+-- What Season of Discovery left behind sits under a heading of its own in each
+-- profession. It goes by number, since the name changes with the game's
+-- language; saved in English, it's what Status.lua looks for.
+local SOD_NAME = "SEASON OF DISCOVERY"
+local SOD_CATEGORIES = {
+	[2592] = true, -- Alchemy
+	[2593] = true, -- Blacksmithing
+	[2594] = true, -- Cooking
+	[2595] = true, -- Enchanting
+	[2596] = true, -- Engineering
+	[2597] = true, -- Leatherworking
+	[2598] = true, -- Tailoring
+}
+
 local function MakeCategoryNamer()
 	local cache = {}
 	local getInfo = C_TradeSkillUI.GetCategoryInfo
@@ -87,7 +101,9 @@ local function MakeCategoryNamer()
 		local cat = Lookup(categoryID)
 		name = cat and cat.name and cat.name ~= "" and cat.name or "Other"
 		local parent = cat and Lookup(cat.parentCategoryID)
-		if parent and parent.name and parent.name ~= "" then
+		if SOD_CATEGORIES[categoryID] or (cat and SOD_CATEGORIES[cat.parentCategoryID]) then
+			name = SOD_NAME
+		elseif parent and parent.name and parent.name ~= "" then
 			name = parent.name .. " / " .. name
 		end
 		cache[categoryID] = name
@@ -95,8 +111,8 @@ local function MakeCategoryNamer()
 	end
 end
 
--- The profession sub-line a recipe belongs to. Season of Discovery recipes,
--- still present in this game's data, sit in their own sub-line.
+-- The profession sub-line a recipe belongs to. Nothing here goes by it; it's
+-- for other tools that read the saved recipes.
 local function SkillLineFor(recipeID)
 	if not C_TradeSkillUI.GetTradeSkillLineForRecipe then
 		return nil
@@ -139,6 +155,37 @@ local function ReadSchematic(recipeID, reagentTypeEnum)
 	return reagents, schematic.outputItemID, next(counts) and counts or nil, made and made > 0 and made or 1
 end
 
+-- What never changes about a recipe, read once a session: the game fires the
+-- update events after every craft, and reading a few hundred recipes in full
+-- each time took long enough to notice. A recipe whose reagents aren't there
+-- yet is read again next time.
+local fixed = {} -- recipe ID -> { r, o, q, oq, k, c }
+
+local function ReadFixed(recipeID, info, reagentTypeEnum, CategoryName)
+	local f = fixed[recipeID]
+	if not f then
+		f = { c = CategoryName(info.categoryID), k = SkillLineFor(recipeID) }
+		f.r, f.o, f.q, f.oq = ReadSchematic(recipeID, reagentTypeEnum)
+		local named = (f.c ~= "Other" or not info.categoryID) and (f.k or not C_TradeSkillUI.GetTradeSkillLineForRecipe)
+		if #f.r > 0 and named then
+			fixed[recipeID] = f
+		end
+	end
+	return f
+end
+
+-- Whether a fresh reading says anything the last one didn't.
+local function SameRecipe(a, b)
+	return a ~= nil
+		and a.r == b.r -- the same table, so read this session
+		and a.c == b.c
+		and a.n == b.n
+		and a.l == b.l
+		and a.s == b.s
+		and a.d == b.d
+		and a.t == b.t
+end
+
 function Materialist:ScanOpenProfession()
 	if
 		not (
@@ -175,6 +222,9 @@ function Materialist:ScanOpenProfession()
 	local reagentTypeEnum = Enum.CraftingReagentType
 	local CategoryName = MakeCategoryNamer()
 	local recipes, anyLearned = {}, false
+	local last = Materialist.Professions()[profKey]
+	local before = last and last.recipes or {}
+	local count, changed = 0, false
 
 	for _, recipeID in ipairs(recipeIDs) do
 		local okInfo, info = pcall(C_TradeSkillUI.GetRecipeInfo, recipeID)
@@ -183,10 +233,10 @@ function Materialist:ScanOpenProfession()
 			if learned then
 				anyLearned = true
 			end
-			local reagents, output, counts, made = ReadSchematic(recipeID, reagentTypeEnum)
-			if #reagents > 0 then
+			local f = ReadFixed(recipeID, info, reagentTypeEnum, CategoryName)
+			if #f.r > 0 then
 				local grey = tonumber(info.maxTrivialLevel)
-				recipes[recipeID] = {
+				local rec = {
 					n = info.name,
 					l = learned,
 					s = CanRecipeSkillUp(info, difficultyEnum),
@@ -194,13 +244,16 @@ function Materialist:ScanOpenProfession()
 					-- enum: 0 orange, 1 yellow, 2 green, 3 grey.
 					d = tonumber(info.relativeDifficulty),
 					t = grey and grey > 0 and grey or nil,
-					k = SkillLineFor(recipeID),
-					c = CategoryName(info.categoryID),
-					r = reagents, -- item IDs
-					q = counts, -- item ID -> how many the recipe takes
-					o = output,
-					oq = made, -- how many it makes
+					k = f.k,
+					c = f.c,
+					r = f.r, -- item IDs
+					q = f.q, -- item ID -> how many the recipe takes
+					o = f.o,
+					oq = f.oq, -- how many it makes
 				}
+				recipes[recipeID] = rec
+				count = count + 1
+				changed = changed or not SameRecipe(before[recipeID], rec)
 			end
 		end
 	end
@@ -211,6 +264,9 @@ function Materialist:ScanOpenProfession()
 		return
 	end
 
+	for _ in pairs(before) do
+		count = count - 1 -- fewer than last time also counts as a change
+	end
 	local level, maxLevel = GetSkillRank()
 	Materialist.Professions()[profKey] = {
 		name = profName,
@@ -219,5 +275,7 @@ function Materialist:ScanOpenProfession()
 		maxSkill = maxLevel,
 		scannedAt = time(),
 	}
-	Materialist:SettingsChanged()
+	if not last or changed or count ~= 0 or level ~= last.skill or maxLevel ~= last.maxSkill then
+		Materialist:SettingsChanged()
+	end
 end

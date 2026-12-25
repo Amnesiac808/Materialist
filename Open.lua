@@ -4,9 +4,10 @@
 -- the cast) or aiming a spell (it would land on the item), and not with a loot
 -- window up or at a vendor, mailbox, bank, auction house or trade window,
 -- where using an item sells, attaches, stores or offers it instead. It picks
--- up again once that's over. Gift-wrapped items stay shut, and Materialist
--- stands aside while EllesmereUI's own Auto Open Containers is on, so nothing
--- is opened twice.
+-- up again once that's over. Gift-wrapped items stay shut, and so does anything
+-- a quest in your log asks for as it is (ten Soft-shelled Clams, say).
+-- Materialist stands aside while EllesmereUI's own Auto Open Containers is on,
+-- so nothing is opened twice.
 
 local LAND = 0.6 -- seconds for an open to land before looking again
 
@@ -90,6 +91,11 @@ local function Openable(itemID, bag, slot, info)
 	end
 	openable[itemID] = open and not wrapped
 	return openable[itemID]
+end
+
+-- A quest in your log asks for it, unopened.
+local function QuestWants(itemID)
+	return Materialist.QuestWants ~= nil and Materialist.QuestWants(itemID) ~= nil
 end
 
 local function FreeSlots()
@@ -245,7 +251,7 @@ Scan = function()
 		for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
 			local info = C_Container.GetContainerItemInfo(bag, slot)
 			local id = info and info.itemID
-			if id and not info.isLocked and not failed[id] and Openable(id, bag, slot, info) then
+			if id and not info.isLocked and not failed[id] and Openable(id, bag, slot, info) and not QuestWants(id) then
 				free = free or FreeSlots()
 				if not full[id] or free > full[id] then
 					local p = { bag = bag, slot = slot, itemID = id, count = info.stackCount or 1 }
@@ -283,7 +289,8 @@ function Materialist.OpenCheck()
 				local open = Openable(id, bag, slot, info)
 				if open or info.hasLoot then
 					any = true
-					local state = failed[id] and "didn't open when tried, so it's left alone until you log in again"
+					local state = open and QuestWants(id) and "a quest in your log asks for it, so it's left shut"
+						or failed[id] and "didn't open when tried, so it's left alone until you log in again"
 						or full[id] and "waiting for room in your bags for what's inside"
 						or open and "opens"
 						or "its tooltip doesn't say " .. (_G.ITEM_OPENABLE or "<Right Click to Open>") .. ", so it's left shut"
